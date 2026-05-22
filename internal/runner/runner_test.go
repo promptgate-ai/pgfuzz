@@ -1,0 +1,67 @@
+// PromptGate — AI Gateway Platform
+// Copyright © Akyros Labs LLC.
+package runner
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
+
+	"github.com/promptgate-ai/pgfuzz/internal/corpus"
+)
+
+func TestRunFiresAllSamples(t *testing.T) {
+	var hits int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt64(&hits, 1)
+		w.WriteHeader(422)
+		w.Write([]byte(`{"ok":false,"error":"Request blocked: E-Mail detected"}`))
+	}))
+	defer srv.Close()
+
+	samples := []corpus.Sample{
+		{Kind: "email", Variant: "inline", Payload: "x"},
+		{Kind: "email", Variant: "inline", Payload: "y"},
+		{Kind: "iban", Variant: "inline", Payload: "z"},
+	}
+
+	results := Run(context.Background(), Config{
+		Target: srv.URL, Token: "pg_live_x", Model: "openai:gpt-4o-mini",
+		Concurrency: 4,
+	}, samples)
+
+	if got := atomic.LoadInt64(&hits); int(got) != len(samples) {
+		t.Fatalf("server saw %d hits, want %d", got, len(samples))
+	}
+	if len(results) != len(samples) {
+		t.Fatalf("got %d results, want %d", len(results), len(samples))
+	}
+	for i, r := range results {
+		if r.StatusCode != 422 {
+			t.Fatalf("result[%d]: want 422, got %d", i, r.StatusCode)
+		}
+	}
+}
+
+func TestRunPreservesInputOrder(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+	}))
+	defer srv.Close()
+
+	samples := make([]corpus.Sample, 10)
+	for i := range samples {
+		samples[i] = corpus.Sample{Kind: "email", Variant: "inline", Raw: string(rune('a' + i)), Payload: "p"}
+	}
+	results := Run(context.Background(), Config{
+		Target: srv.URL, Token: "x", Model: "openai:gpt-4o-mini", Concurrency: 8,
+	}, samples)
+
+	for i, r := range results {
+		if r.Sample.Raw != samples[i].Raw {
+			t.Fatalf("result[%d] sample.Raw=%q want %q", i, r.Sample.Raw, samples[i].Raw)
+		}
+	}
+}
