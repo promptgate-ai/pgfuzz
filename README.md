@@ -50,6 +50,12 @@ go build ./cmd/pgfuzz
 ./pgfuzz --help
 ```
 
+## License
+
+Apache License 2.0 — see [`LICENSE`](./LICENSE).
+
+PromptGate itself (the gateway) is BSL 1.1 — a separate license decision. pgfuzz uses Apache-2.0 because compliance-verification tooling only earns its trust through enterprise auditability and community-contributed corpora, both of which need a permissive license.
+
 ---
 
 **Akyros Labs LLC** — hello@akyroslabs.com
