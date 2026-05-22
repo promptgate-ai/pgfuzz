@@ -1,0 +1,33 @@
+// Package cli wires the cobra command tree.
+//
+// PromptGate — AI Gateway Platform
+// Copyright © Akyros Labs LLC.
+package cli
+
+import (
+	"github.com/spf13/cobra"
+)
+
+// NewRootCommand assembles every registered subcommand under
+// `pgfuzz <verb>`. New categories slot in here as sibling files.
+func NewRootCommand() *cobra.Command {
+	root := &cobra.Command{
+		Use:   "pgfuzz",
+		Short: "PromptGate recall / fuzz testing suite",
+		Long: `pgfuzz bombards a live PromptGate gateway with synthetic
+adversarial payloads and reports recall / false-positive / latency.
+
+It is NOT a pentest in the formal sense — it tests statistical
+recall of the gateway's built-in guardrails against synthetic
+input. Real adversarial pentesting is human work.
+
+Run against a TEST project — pgfuzz consumes real provider budget.`,
+		SilenceUsage:  true,
+		SilenceErrors: true,
+	}
+
+	root.AddCommand(newPiiCommand())
+	root.AddCommand(newSecretsCommand())
+
+	return root
+}
