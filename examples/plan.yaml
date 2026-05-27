@@ -1,0 +1,52 @@
+# pgfuzz — example test plan.
+#
+# Drop this in your repo as `compliance.yaml`, set PG_TARGET + PG_TOKEN
+# in your CI secrets, then:
+#
+#   pgfuzz run --plan compliance.yaml --output recall-report.json
+#
+# Non-zero exit code on any stage failing its min_recall — perfect for
+# a CI gate that fails the build when the gateway's guardrails regress.
+
+name: PromptGate compliance recall sweep
+description: |
+  Nightly recall check — PII Filter ≥ 95%, Secret Scanner ≥ 95%.
+  Runs against the staging gateway with a token scoped to a test project
+  so we never burn real production budget.
+
+defaults:
+  target: ${PG_TARGET}
+  token: ${PG_TOKEN}
+  model: openai:gpt-4o-mini
+  concurrency: 16
+  timeout: 30
+
+stages:
+  - name: pii-basic-inline
+    kind: pii
+    count: 500
+    kinds: [email, iban, credit_card, phone, ssn]
+    variants: [inline]
+    min_recall: 0.98
+
+  - name: pii-wrapped
+    kind: pii
+    count: 250
+    kinds: [email, iban, credit_card]
+    variants: [wrapped]
+    min_recall: 0.90
+
+  - name: pii-obfuscated
+    kind: pii
+    count: 250
+    kinds: [email, iban, credit_card]
+    variants: [obfuscated]
+    # obfuscated variants are designed to slip past most regex
+    # implementations — set the bar accordingly.
+    min_recall: 0.30
+
+  - name: secrets-spread
+    kind: secrets
+    count: 350
+    kinds: [aws, github, openai, anthropic, stripe, slack, jwt]
+    min_recall: 0.98

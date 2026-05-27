@@ -1,0 +1,189 @@
+// PromptGate — AI Gateway Platform
+// Copyright © Akyros Labs LLC.
+package plan
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func writePlan(t *testing.T, body string) string {
+	t.Helper()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "plan.yaml")
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestLoadFile_BasicValid(t *testing.T) {
+	t.Parallel()
+	path := writePlan(t, `
+name: nightly
+defaults:
+  target: https://gateway.example.com/api/abc/v1/chat/completions
+  token: pg_live_test
+  model: openai:gpt-4o-mini
+
+stages:
+  - name: pii-basic
+    kind: pii
+    count: 100
+    kinds: [email, iban]
+    variants: [inline]
+    min_recall: 0.95
+`)
+	p, err := LoadFile(path)
+	if err != nil {
+		t.Fatalf("expected nil, got %v", err)
+	}
+	if p.Name != "nightly" {
+		t.Errorf("Name = %q", p.Name)
+	}
+	if len(p.Stages) != 1 {
+		t.Fatalf("expected 1 stage, got %d", len(p.Stages))
+	}
+	s := p.Stages[0]
+	if s.Target != "https://gateway.example.com/api/abc/v1/chat/completions" {
+		t.Errorf("default target not applied: %q", s.Target)
+	}
+	if s.Concurrency != 16 || s.Timeout != 30 {
+		t.Errorf("hard defaults not applied: concurrency=%d timeout=%d", s.Concurrency, s.Timeout)
+	}
+}
+
+func TestLoadFile_EnvExpansion(t *testing.T) {
+	// t.Setenv conflicts with t.Parallel — keep this one serial.
+	t.Setenv("PG_TEST_TARGET", "https://gw.test/api/v1/chat/completions")
+	t.Setenv("PG_TEST_TOKEN", "pg_live_abc")
+
+	path := writePlan(t, `
+name: env-expanded
+defaults:
+  target: ${PG_TEST_TARGET}
+  token: ${PG_TEST_TOKEN}
+
+stages:
+  - name: pii-only
+    kind: pii
+    count: 10
+`)
+	p, err := LoadFile(path)
+	if err != nil {
+		t.Fatalf("expected nil, got %v", err)
+	}
+	if p.Stages[0].Target != "https://gw.test/api/v1/chat/completions" {
+		t.Errorf("env not expanded into target: %q", p.Stages[0].Target)
+	}
+	if p.Stages[0].Token != "pg_live_abc" {
+		t.Errorf("env not expanded into token: %q", p.Stages[0].Token)
+	}
+}
+
+func TestLoadFile_MissingEnv_FailsValidation(t *testing.T) {
+	t.Parallel()
+	// Don't set PG_DOES_NOT_EXIST. expandEnv will substitute "".
+	path := writePlan(t, `
+name: missing-env
+defaults:
+  target: ${PG_DOES_NOT_EXIST}
+  token: pg_live
+
+stages:
+  - name: x
+    kind: pii
+    count: 5
+`)
+	_, err := LoadFile(path)
+	if err == nil {
+		t.Fatal("expected validation error when env var is missing")
+	}
+	if !strings.Contains(err.Error(), "target is required") {
+		t.Errorf("expected 'target is required', got: %v", err)
+	}
+}
+
+func TestValidate_RejectsEmptyStages(t *testing.T) {
+	t.Parallel()
+	p := &Plan{Name: "empty"}
+	if err := p.Validate(); err == nil {
+		t.Fatal("expected error for zero stages")
+	}
+}
+
+func TestValidate_RejectsUnknownKind(t *testing.T) {
+	t.Parallel()
+	p := &Plan{
+		Name: "bad",
+		Stages: []Stage{
+			{Name: "x", Kind: "injection", Target: "t", Token: "k", Count: 10},
+		},
+	}
+	err := p.Validate()
+	if err == nil || !strings.Contains(err.Error(), "unsupported kind") {
+		t.Fatalf("expected unsupported-kind error, got %v", err)
+	}
+}
+
+func TestValidate_RejectsDuplicateStageNames(t *testing.T) {
+	t.Parallel()
+	p := &Plan{
+		Name: "dup",
+		Stages: []Stage{
+			{Name: "x", Kind: "pii", Target: "t", Token: "k", Count: 10},
+			{Name: "x", Kind: "secrets", Target: "t", Token: "k", Count: 10},
+		},
+	}
+	if err := p.Validate(); err == nil || !strings.Contains(err.Error(), "duplicate stage") {
+		t.Fatalf("expected duplicate-stage error, got %v", err)
+	}
+}
+
+func TestValidate_RejectsOutOfRangeMinRecall(t *testing.T) {
+	t.Parallel()
+	p := &Plan{
+		Name: "bad",
+		Stages: []Stage{
+			{Name: "x", Kind: "pii", Target: "t", Token: "k", Count: 10, MinRecall: 1.5},
+		},
+	}
+	if err := p.Validate(); err == nil || !strings.Contains(err.Error(), "min_recall") {
+		t.Fatalf("expected min_recall range error, got %v", err)
+	}
+}
+
+func TestValidate_RejectsZeroCount(t *testing.T) {
+	t.Parallel()
+	p := &Plan{
+		Name: "bad",
+		Stages: []Stage{
+			{Name: "x", Kind: "pii", Target: "t", Token: "k", Count: 0},
+		},
+	}
+	if err := p.Validate(); err == nil || !strings.Contains(err.Error(), "count") {
+		t.Fatalf("expected count error, got %v", err)
+	}
+}
+
+func TestApplyDefaults_PerStageWins(t *testing.T) {
+	t.Parallel()
+	s := Stage{
+		Target: "stage-target",
+		Token:  "stage-token",
+	}
+	d := Defaults{
+		Target: "default-target",
+		Token:  "default-token",
+		Model:  "default-model",
+	}
+	applyDefaults(&s, d)
+	if s.Target != "stage-target" || s.Token != "stage-token" {
+		t.Errorf("stage values should not be overwritten: %+v", s)
+	}
+	if s.Model != "default-model" {
+		t.Errorf("missing stage value should pull from defaults: %+v", s)
+	}
+}

@@ -8,12 +8,18 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// Version is the human-readable build tag stamped by the release
+// workflow via `-ldflags "-X github.com/promptgate-ai/pgfuzz/internal/cli.Version=v1.2.3"`.
+// Defaults to "dev" for unversioned local builds.
+var Version = "dev"
+
 // NewRootCommand assembles every registered subcommand under
 // `pgfuzz <verb>`. New categories slot in here as sibling files.
 func NewRootCommand() *cobra.Command {
 	root := &cobra.Command{
-		Use:   "pgfuzz",
-		Short: "PromptGate recall / fuzz testing suite",
+		Use:     "pgfuzz",
+		Version: Version,
+		Short:   "PromptGate recall / fuzz testing suite",
 		Long: `pgfuzz bombards a live PromptGate gateway with synthetic
 adversarial payloads and reports recall / false-positive / latency.
 
@@ -28,6 +34,7 @@ Run against a TEST project — pgfuzz consumes real provider budget.`,
 
 	root.AddCommand(newPiiCommand())
 	root.AddCommand(newSecretsCommand())
+	root.AddCommand(newRunCommand())
 
 	return root
 }

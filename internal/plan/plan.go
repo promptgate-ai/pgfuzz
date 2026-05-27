@@ -1,0 +1,166 @@
+// Package plan loads and validates YAML test plan files.
+//
+// A plan is a versioned, repeatable compliance suite — what a team
+// checks into their repo so the gateway's recall is verifiable on
+// every release.
+//
+// PromptGate — AI Gateway Platform
+// Copyright © Akyros Labs LLC.
+package plan
+
+import (
+	"fmt"
+	"os"
+	"regexp"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// Plan is the parsed test-plan file.
+type Plan struct {
+	Name        string   `yaml:"name"`
+	Description string   `yaml:"description,omitempty"`
+	Defaults    Defaults `yaml:"defaults,omitempty"`
+	Stages      []Stage  `yaml:"stages"`
+}
+
+// Defaults are applied to every stage that doesn't override the field.
+// Kept narrow on purpose — anything stage-specific (kinds, variants,
+// count, min_recall) MUST be set per-stage so the plan stays readable.
+type Defaults struct {
+	Target      string `yaml:"target,omitempty"`
+	Token       string `yaml:"token,omitempty"`
+	Model       string `yaml:"model,omitempty"`
+	Concurrency int    `yaml:"concurrency,omitempty"`
+	Timeout     int    `yaml:"timeout,omitempty"`
+}
+
+// Stage is one test-run inside a plan. `kind` switches between the
+// existing `pii` and `secrets` subcommand corpora; new subcommands
+// register here as the CLI grows.
+type Stage struct {
+	Name      string   `yaml:"name"`
+	Kind      string   `yaml:"kind"` // "pii" | "secrets"
+	Target    string   `yaml:"target,omitempty"`
+	Token     string   `yaml:"token,omitempty"`
+	Model     string   `yaml:"model,omitempty"`
+	Count     int      `yaml:"count"`
+	Kinds     []string `yaml:"kinds,omitempty"`
+	Variants  []string `yaml:"variants,omitempty"` // pii-only
+	MinRecall float64  `yaml:"min_recall,omitempty"`
+
+	Concurrency int `yaml:"concurrency,omitempty"`
+	Timeout     int `yaml:"timeout,omitempty"`
+}
+
+// LoadFile reads the file at path, expands ${ENV} placeholders against
+// the process environment, parses the YAML, applies defaults to every
+// stage, then validates.
+func LoadFile(path string) (*Plan, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read plan %s: %w", path, err)
+	}
+
+	expanded := expandEnv(string(raw))
+
+	var p Plan
+	if err := yaml.Unmarshal([]byte(expanded), &p); err != nil {
+		return nil, fmt.Errorf("parse plan %s: %w", path, err)
+	}
+
+	for i := range p.Stages {
+		applyDefaults(&p.Stages[i], p.Defaults)
+	}
+
+	if err := p.Validate(); err != nil {
+		return nil, err
+	}
+
+	return &p, nil
+}
+
+// Validate enforces the minimum shape every stage needs to actually
+// run. Failing here is friendlier than a runtime panic 20 minutes into
+// a long sweep.
+func (p *Plan) Validate() error {
+	if len(p.Stages) == 0 {
+		return fmt.Errorf("plan has no stages")
+	}
+	seen := map[string]bool{}
+	for i, s := range p.Stages {
+		if s.Name == "" {
+			return fmt.Errorf("stage[%d] is missing name", i)
+		}
+		if seen[s.Name] {
+			return fmt.Errorf("duplicate stage name %q", s.Name)
+		}
+		seen[s.Name] = true
+
+		switch s.Kind {
+		case "pii", "secrets":
+			// ok
+		default:
+			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets)", s.Name, s.Kind)
+		}
+		if s.Target == "" {
+			return fmt.Errorf("stage %q: target is required (set in stage or defaults)", s.Name)
+		}
+		if s.Token == "" {
+			return fmt.Errorf("stage %q: token is required (set in stage or defaults)", s.Name)
+		}
+		if s.Count <= 0 {
+			return fmt.Errorf("stage %q: count must be > 0", s.Name)
+		}
+		if s.MinRecall < 0 || s.MinRecall > 1 {
+			return fmt.Errorf("stage %q: min_recall must be in [0, 1]", s.Name)
+		}
+	}
+	return nil
+}
+
+func applyDefaults(s *Stage, d Defaults) {
+	if s.Target == "" {
+		s.Target = d.Target
+	}
+	if s.Token == "" {
+		s.Token = d.Token
+	}
+	if s.Model == "" {
+		s.Model = d.Model
+	}
+	if s.Concurrency == 0 {
+		s.Concurrency = d.Concurrency
+	}
+	if s.Timeout == 0 {
+		s.Timeout = d.Timeout
+	}
+
+	// Sensible final fallbacks so a plan can omit operational defaults
+	// entirely. Subcommand-specific kind defaults stay on the
+	// subcommand to avoid drift.
+	if s.Model == "" {
+		s.Model = "openai:gpt-4o-mini"
+	}
+	if s.Concurrency == 0 {
+		s.Concurrency = 16
+	}
+	if s.Timeout == 0 {
+		s.Timeout = 30
+	}
+}
+
+// envPattern matches ${VAR} placeholders. We deliberately do not
+// support `${VAR:-default}` — plans should be explicit about what
+// they require, not hide missing secrets behind silent defaults.
+var envPattern = regexp.MustCompile(`\$\{([A-Z_][A-Z0-9_]*)\}`)
+
+// expandEnv replaces ${VAR} in the raw YAML text with the corresponding
+// environment value. Missing vars become the empty string — Validate()
+// then catches the resulting blank target / token with a clear message.
+func expandEnv(raw string) string {
+	return envPattern.ReplaceAllStringFunc(raw, func(match string) string {
+		name := match[2 : len(match)-1]
+		return os.Getenv(name)
+	})
+}
