@@ -30,12 +30,13 @@ Uses cases:
 - Synthetic data ≠ production data. Recall on a synth corpus is a *lower bound*; real-world might be worse.
 - The tool **consumes real budget** on your gateway. Run against a test project or accept the cost.
 
-## Subcommands (planned)
+## Subcommands
 
 | Command | What it tests | Status |
 |---|---|---|
-| `pgfuzz pii` | PII Filter recall — emails / IBANs / CCs / phones / SSNs in clean + adversarial wrappings | 🔨 MVP |
-| `pgfuzz secrets` | Secret Scanner recall — AWS / GitHub / Slack / OpenAI / Stripe / JWT | 🔨 MVP |
+| `pgfuzz pii` | PII Filter recall — emails / IBANs / CCs / phones / SSNs in clean + adversarial wrappings | ✅ MVP |
+| `pgfuzz secrets` | Secret Scanner recall — AWS / GitHub / Slack / OpenAI / Stripe / JWT | ✅ MVP |
+| `pgfuzz run --plan` | Execute a multi-stage YAML test plan — what teams version-control as their compliance suite | ✅ |
 | `pgfuzz injection` | Prompt injection patterns (DAN, override, ignore-previous) | 📋 |
 | `pgfuzz budget` | Pre-flight 402 compliance | 📋 |
 | `pgfuzz ratelimit` | 429 + Retry-After behaviour | 📋 |
@@ -43,12 +44,36 @@ Uses cases:
 | `pgfuzz auth` | Revoked / wrong-scope / expired token edge cases | 📋 |
 | `pgfuzz load` | Burst load + p50/p95/p99 | 📋 |
 
+## CI integration
+
+`--min-recall` makes every subcommand CI-friendly — non-zero exit when any cell or overall recall falls below the threshold:
+
+```bash
+pgfuzz pii \
+   --target $PG_URL/api/$PG_UUID/v1/chat/completions \
+   --token $PG_TOKEN \
+   --count 500 \
+   --min-recall 0.95 \
+   --output report.json
+```
+
+For multi-stage gates, write a plan YAML once and call `pgfuzz run`:
+
+```bash
+pgfuzz run --plan compliance.yaml --output report.json
+```
+
+See [`examples/plan.yaml`](./examples/plan.yaml) for the full plan format (defaults, env-var expansion, per-stage `min_recall`).
+
 ## Build
 
 ```bash
 go build ./cmd/pgfuzz
 ./pgfuzz --help
+./pgfuzz --version
 ```
+
+Pre-built binaries land on the GitHub release page on tag (darwin arm64+amd64, linux amd64+arm64, windows amd64).
 
 ## License
 

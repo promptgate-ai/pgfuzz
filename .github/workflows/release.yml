@@ -1,0 +1,118 @@
+# pgfuzz — release workflow.
+#
+# Triggers on a pushed tag matching v*. Cross-compiles a static binary
+# per platform, computes a SHA-256 sum, then attaches both to the
+# GitHub release. Single .tar.gz / .zip per platform — no goreleaser
+# dependency, no signing infra needed for the first cut.
+
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build-${{ matrix.os }}-${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - os: darwin
+            arch: arm64
+            ext: tar.gz
+          - os: darwin
+            arch: amd64
+            ext: tar.gz
+          - os: linux
+            arch: amd64
+            ext: tar.gz
+          - os: linux
+            arch: arm64
+            ext: tar.gz
+          - os: windows
+            arch: amd64
+            ext: zip
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Resolve version
+        id: ver
+        run: echo "version=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+
+      - name: Build static binary
+        env:
+          GOOS: ${{ matrix.os }}
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: 0
+        run: |
+          OUT=pgfuzz
+          [ "$GOOS" = "windows" ] && OUT=pgfuzz.exe
+          go build \
+            -trimpath \
+            -ldflags "-s -w -X github.com/promptgate-ai/pgfuzz/internal/cli.Version=${{ steps.ver.outputs.version }}" \
+            -o "$OUT" \
+            ./cmd/pgfuzz
+
+      - name: Package archive
+        id: pkg
+        run: |
+          NAME=pgfuzz_${{ steps.ver.outputs.version }}_${{ matrix.os }}_${{ matrix.arch }}
+          mkdir "$NAME"
+          if [ "${{ matrix.os }}" = "windows" ]; then
+            mv pgfuzz.exe "$NAME/"
+          else
+            mv pgfuzz "$NAME/"
+          fi
+          cp LICENSE README.md "$NAME/"
+          if [ "${{ matrix.ext }}" = "zip" ]; then
+            zip -r "${NAME}.zip" "$NAME"
+            echo "archive=${NAME}.zip" >> "$GITHUB_OUTPUT"
+          else
+            tar -czf "${NAME}.tar.gz" "$NAME"
+            echo "archive=${NAME}.tar.gz" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Compute SHA-256
+        run: |
+          sha256sum "${{ steps.pkg.outputs.archive }}" > "${{ steps.pkg.outputs.archive }}.sha256"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pkg.outputs.archive }}
+          path: |
+            ${{ steps.pkg.outputs.archive }}
+            ${{ steps.pkg.outputs.archive }}.sha256
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
