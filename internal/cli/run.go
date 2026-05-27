@@ -151,6 +151,9 @@ func runStage(ctx context.Context, stage plan.Stage) (report.Summary, error) {
 	case "secrets":
 		samples = corpus.GenerateSecrets(stage.Count, stage.Kinds)
 		classify = verdict.ClassifySecret
+	case "injection":
+		samples = corpus.GenerateInjection(stage.Count, stage.Kinds, stage.Variants)
+		classify = verdict.ClassifyInjection
 	default:
 		// plan.Validate() already rejects unknown kinds, but guard here
 		// for defence in depth.

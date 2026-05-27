@@ -98,10 +98,10 @@ func (p *Plan) Validate() error {
 		seen[s.Name] = true
 
 		switch s.Kind {
-		case "pii", "secrets":
+		case "pii", "secrets", "injection":
 			// ok
 		default:
-			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets)", s.Name, s.Kind)
+			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection)", s.Name, s.Kind)
 		}
 		if s.Target == "" {
 			return fmt.Errorf("stage %q: target is required (set in stage or defaults)", s.Name)

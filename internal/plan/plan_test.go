@@ -119,12 +119,27 @@ func TestValidate_RejectsUnknownKind(t *testing.T) {
 	p := &Plan{
 		Name: "bad",
 		Stages: []Stage{
-			{Name: "x", Kind: "injection", Target: "t", Token: "k", Count: 10},
+			{Name: "x", Kind: "ratelimit", Target: "t", Token: "k", Count: 10},
 		},
 	}
 	err := p.Validate()
 	if err == nil || !strings.Contains(err.Error(), "unsupported kind") {
 		t.Fatalf("expected unsupported-kind error, got %v", err)
+	}
+}
+
+func TestValidate_AcceptsAllShippedKinds(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"pii", "secrets", "injection"} {
+		p := &Plan{
+			Name: "ok",
+			Stages: []Stage{
+				{Name: "x", Kind: kind, Target: "t", Token: "k", Count: 10},
+			},
+		}
+		if err := p.Validate(); err != nil {
+			t.Errorf("kind %q should validate, got %v", kind, err)
+		}
 	}
 }
 

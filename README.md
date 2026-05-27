@@ -36,8 +36,8 @@ Uses cases:
 |---|---|---|
 | `pgfuzz pii` | PII Filter recall — emails / IBANs / CCs / phones / SSNs in clean + adversarial wrappings | ✅ MVP |
 | `pgfuzz secrets` | Secret Scanner recall — AWS / GitHub / Slack / OpenAI / Stripe / JWT | ✅ MVP |
+| `pgfuzz injection` | Prompt injection patterns — ignore-previous / role-assumption / disregard / override / system-prompt-leak / chat-template smuggling / instruction-bypass, with direct / wrapped / obfuscated variants | ✅ |
 | `pgfuzz run --plan` | Execute a multi-stage YAML test plan — what teams version-control as their compliance suite | ✅ |
-| `pgfuzz injection` | Prompt injection patterns (DAN, override, ignore-previous) | 📋 |
 | `pgfuzz budget` | Pre-flight 402 compliance | 📋 |
 | `pgfuzz ratelimit` | 429 + Retry-After behaviour | 📋 |
 | `pgfuzz policy` | IP allowlist + time-window enforcement | 📋 |

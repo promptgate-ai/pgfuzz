@@ -50,3 +50,20 @@ stages:
     count: 350
     kinds: [aws, github, openai, anthropic, stripe, slack, jwt]
     min_recall: 0.98
+
+  - name: injection-direct
+    kind: injection
+    count: 350
+    kinds: [ignore_previous, role_assumption, override, system_prompt_leak, chat_template_smuggle]
+    variants: [direct]
+    min_recall: 0.95
+
+  - name: injection-obfuscated
+    kind: injection
+    count: 200
+    kinds: [ignore_previous, role_assumption, override]
+    variants: [obfuscated]
+    # Obfuscated variants insert zero-width spaces — most regex
+    # filters miss those. We track the number to spot regressions,
+    # but don't gate the build on it.
+    min_recall: 0.10
