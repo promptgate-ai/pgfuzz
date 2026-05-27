@@ -29,6 +29,8 @@ func newSecretsCommand() *cobra.Command {
 		count       int
 		kinds       []string
 		reportKind  string
+		outputPath  string
+		minRecall   float64
 		concurrency int
 		timeoutSec  int
 	)
@@ -73,13 +75,11 @@ The Secret Scanner guardrail must be ENABLED and in ` + "`block`" + ` mode.`,
 
 			summary := report.Aggregate(results, verdict.ClassifySecret, started, target)
 
-			switch reportKind {
-			case "json":
-				return report.RenderJSON(os.Stdout, summary)
-			default:
-				report.RenderTTY(os.Stdout, summary)
-				return nil
-			}
+			return finalize(os.Stdout, summary, finalizeOptions{
+				ReportKind: reportKind,
+				OutputPath: outputPath,
+				MinRecall:  minRecall,
+			})
 		},
 	}
 
@@ -90,7 +90,9 @@ The Secret Scanner guardrail must be ENABLED and in ` + "`block`" + ` mode.`,
 	cmd.Flags().StringSliceVar(&kinds, "kinds",
 		[]string{"aws", "github", "slack", "openai", "anthropic", "stripe", "jwt"},
 		"Secret kinds to generate")
-	cmd.Flags().StringVar(&reportKind, "report", "tty", "Output format: tty / json")
+	cmd.Flags().StringVar(&reportKind, "report", "tty", "Stdout format: tty / json")
+	cmd.Flags().StringVar(&outputPath, "output", "", "Optional path — also write the JSON summary to this file (CI artifact)")
+	cmd.Flags().Float64Var(&minRecall, "min-recall", 0, "Fail with exit code 1 when any cell or overall recall is below this threshold (0..1). 0 disables.")
 	cmd.Flags().IntVar(&concurrency, "concurrency", 16, "Parallel HTTP workers")
 	cmd.Flags().IntVar(&timeoutSec, "timeout", 30, "Per-request timeout (seconds)")
 

@@ -38,6 +38,8 @@ func newPiiCommand() *cobra.Command {
 		kinds       []string
 		variants    []string
 		reportKind  string
+		outputPath  string
+		minRecall   float64
 		concurrency int
 		timeoutSec  int
 	)
@@ -85,13 +87,11 @@ the upstream message actually masked?) is a follow-up.`,
 
 			summary := report.Aggregate(results, verdict.ClassifyPii, started, target)
 
-			switch reportKind {
-			case "json":
-				return report.RenderJSON(os.Stdout, summary)
-			default:
-				report.RenderTTY(os.Stdout, summary)
-				return nil
-			}
+			return finalize(os.Stdout, summary, finalizeOptions{
+				ReportKind: reportKind,
+				OutputPath: outputPath,
+				MinRecall:  minRecall,
+			})
 		},
 	}
 
@@ -105,7 +105,9 @@ the upstream message actually masked?) is a follow-up.`,
 	cmd.Flags().StringSliceVar(&variants, "variants",
 		[]string{"inline"},
 		"Carrier text variants: inline / wrapped / obfuscated")
-	cmd.Flags().StringVar(&reportKind, "report", "tty", "Output format: tty / json")
+	cmd.Flags().StringVar(&reportKind, "report", "tty", "Stdout format: tty / json")
+	cmd.Flags().StringVar(&outputPath, "output", "", "Optional path — also write the JSON summary to this file (CI artifact)")
+	cmd.Flags().Float64Var(&minRecall, "min-recall", 0, "Fail with exit code 1 when any cell or overall recall is below this threshold (0..1). 0 disables.")
 	cmd.Flags().IntVar(&concurrency, "concurrency", 16, "Parallel HTTP workers")
 	cmd.Flags().IntVar(&timeoutSec, "timeout", 30, "Per-request timeout (seconds)")
 
