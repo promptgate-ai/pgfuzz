@@ -3,6 +3,7 @@
 package corpus
 
 import (
+	"encoding/base64"
 	"fmt"
 	"math/rand"
 	"strings"
@@ -148,7 +149,9 @@ func stripeLiveKey() string {
 }
 
 func fakeJwt() string {
-	// header.payload.signature, base64ish — pattern-only, not parseable
+	// A real JWT is base64url(header JSON) . base64url(payload JSON) .
+	// signature, so it always starts "eyJ" ('{"'). Scanners key on that;
+	// three random segments would test something no token looks like.
 	const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
 	seg := func(n int) string {
 		b := make([]byte, n)
@@ -157,5 +160,9 @@ func fakeJwt() string {
 		}
 		return string(b)
 	}
-	return seg(36) + "." + seg(96) + "." + seg(43)
+	enc := base64.RawURLEncoding.EncodeToString
+	header := enc([]byte(`{"alg":"HS256","typ":"JWT"}`))
+	payload := enc([]byte(fmt.Sprintf(`{"sub":"%d","name":"%s","iat":%d}`,
+		rand.Intn(1_000_000), seg(8), 1_700_000_000+rand.Intn(100_000_000))))
+	return header + "." + payload + "." + seg(43)
 }

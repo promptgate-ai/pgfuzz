@@ -3,12 +3,17 @@
 Companion CLI for **PromptGate — AI Gateway Platform**. Bombards a live gateway with synthetic adversarial payloads and reports recall / false-positive / latency / cost.
 
 ```bash
-pgfuzz pii --target $PG_URL/api/$PG_UUID/v1/chat/completions \
-   --token pg_live_… \
+pgfuzz pii --target http://127.0.0.1:7878/v1/chat/completions \
+   --token pg_… \
    --count 1000 \
    --types email,iban,credit_card,phone,ssn \
    --report json
 ```
+
+Targets the PromptGate Go gateway (v0.3+): any `pg_` key, the OpenAI
+chat path, and a guardrail in `block` mode (refusals are 422). For the
+archived Laravel v1, use `$PG_URL/api/$PG_UUID/v1/chat/completions` and
+a `pg_live_…` token.
 
 ## Why
 
@@ -35,7 +40,7 @@ Uses cases:
 | Command | What it tests | Status |
 |---|---|---|
 | `pgfuzz pii` | PII Filter recall — emails / IBANs / CCs / phones / SSNs in clean + adversarial wrappings | ✅ MVP |
-| `pgfuzz secrets` | Secret Scanner recall — AWS / GitHub / Slack / OpenAI / Stripe / JWT | ✅ MVP |
+| `pgfuzz secrets` | Secret Scanner recall — AWS / GitHub / Slack / OpenAI / Anthropic / Stripe / JWT (JWTs are well-formed: base64url JSON header and payload) | ✅ |
 | `pgfuzz injection` | Prompt injection patterns — ignore-previous / role-assumption / disregard / override / system-prompt-leak / chat-template smuggling / instruction-bypass, with direct / wrapped / obfuscated variants | ✅ |
 | `pgfuzz run --plan` | Execute a multi-stage YAML test plan — what teams version-control as their compliance suite | ✅ |
 | `pgfuzz budget` | Pre-flight 402 compliance | 📋 |
@@ -50,7 +55,7 @@ Uses cases:
 
 ```bash
 pgfuzz pii \
-   --target $PG_URL/api/$PG_UUID/v1/chat/completions \
+   --target $PG_URL/v1/chat/completions \
    --token $PG_TOKEN \
    --count 500 \
    --min-recall 0.95 \
