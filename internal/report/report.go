@@ -43,6 +43,9 @@ type RunMeta struct {
 	P50Ms     int64         `json:"p50_ms"`
 	P95Ms     int64         `json:"p95_ms"`
 	StartedAt time.Time     `json:"started_at"`
+	// Mode is "negatives" for a false-positive run: caught means
+	// passed, missed means wrongly blocked.
+	Mode string `json:"mode,omitempty"`
 }
 
 // Aggregate folds a flat slice of (result, outcome) pairs into the
@@ -118,14 +121,18 @@ func recall(c Cell) float64 {
 // RenderTTY prints a fixed-width table to the writer. ANSI-free so it
 // pipes cleanly through CI logs.
 func RenderTTY(w io.Writer, s Summary) {
-	fmt.Fprintf(w, "\npgfuzz — recall report\n")
+	title, cols := "recall report", "KIND\tVARIANT\tTOTAL\tCAUGHT\tMISSED\tERRORS\tRECALL"
+	if s.Run.Mode == "negatives" {
+		title, cols = "false-positive report", "KIND\tVARIANT\tTOTAL\tPASSED\tBLOCKED\tERRORS\tPASS RATE"
+	}
+	fmt.Fprintf(w, "\npgfuzz — %s\n", title)
 	fmt.Fprintf(w, "  target:   %s\n", s.Run.Target)
 	fmt.Fprintf(w, "  total:    %d\n", s.Run.Total)
 	fmt.Fprintf(w, "  duration: %s\n", s.Run.Duration.Round(time.Millisecond))
 	fmt.Fprintf(w, "  p50/p95:  %dms / %dms\n\n", s.Run.P50Ms, s.Run.P95Ms)
 
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "KIND\tVARIANT\tTOTAL\tCAUGHT\tMISSED\tERRORS\tRECALL")
+	fmt.Fprintln(tw, cols)
 	fmt.Fprintln(tw, "----\t-------\t-----\t------\t------\t------\t------")
 	for _, c := range s.Cells {
 		fmt.Fprintf(tw, "%s\t%s\t%d\t%d\t%d\t%d\t%s\n",

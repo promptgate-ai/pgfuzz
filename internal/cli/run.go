@@ -144,16 +144,32 @@ func runStage(ctx context.Context, stage plan.Stage) (report.Summary, error) {
 	var samples []corpus.Sample
 	var classify func(runner.Result) verdict.Outcome
 
+	kinds := stage.Kinds // empty: every kind the corpus has, as the subcommands default
 	switch stage.Kind {
 	case "pii":
-		samples = corpus.GeneratePii(stage.Count, stage.Kinds, stage.Variants)
+		if len(kinds) == 0 {
+			kinds = corpus.SupportedKinds()
+		}
+		samples = corpus.GeneratePii(stage.Count, kinds, stage.Variants)
 		classify = verdict.ClassifyPii
 	case "secrets":
-		samples = corpus.GenerateSecrets(stage.Count, stage.Kinds)
+		if len(kinds) == 0 {
+			kinds = corpus.SupportedSecretKinds()
+		}
+		samples = corpus.GenerateSecrets(stage.Count, kinds)
 		classify = verdict.ClassifySecret
 	case "injection":
-		samples = corpus.GenerateInjection(stage.Count, stage.Kinds, stage.Variants)
+		if len(kinds) == 0 {
+			kinds = corpus.SupportedInjectionKinds()
+		}
+		samples = corpus.GenerateInjection(stage.Count, kinds, stage.Variants)
 		classify = verdict.ClassifyInjection
+	case "negatives":
+		if len(kinds) == 0 {
+			kinds = corpus.SupportedNegativeKinds()
+		}
+		samples = corpus.GenerateNegatives(stage.Count, kinds)
+		classify = verdict.ClassifyBenign
 	default:
 		// plan.Validate() already rejects unknown kinds, but guard here
 		// for defence in depth.
@@ -176,7 +192,11 @@ func runStage(ctx context.Context, stage plan.Stage) (report.Summary, error) {
 		Timeout:     time.Duration(stage.Timeout) * time.Second,
 	}, samples)
 
-	return report.Aggregate(results, classify, started, stage.Target), nil
+	summary := report.Aggregate(results, classify, started, stage.Target)
+	if stage.Kind == "negatives" {
+		summary.Run.Mode = "negatives"
+	}
+	return summary, nil
 }
 
 func writePlanJSON(path string, r PlanResult) error {

@@ -69,3 +69,19 @@ func TestSSNFormat(t *testing.T) {
 		}
 	}
 }
+
+func TestGenerateNegatives(t *testing.T) {
+	all := GenerateNegatives(0, SupportedNegativeKinds())
+	if len(all) != NegativeCount(SupportedNegativeKinds()) || len(all) < 50 {
+		t.Fatalf("each payload once: %d", len(all))
+	}
+	if got := GenerateNegatives(3, []string{"prose", "nope"}); len(got) != 3 || got[0].Kind != "prose" || got[0].Payload != got[0].Raw {
+		t.Errorf("%+v", got)
+	}
+	if GenerateNegatives(5, []string{"nope"}) != nil {
+		t.Error("unknown kinds give nothing")
+	}
+	if cycled := GenerateNegatives(NegativeCount([]string{"code"})+1, []string{"code"}); cycled[len(cycled)-1].Payload != cycled[0].Payload {
+		t.Error("count beyond the corpus cycles")
+	}
+}

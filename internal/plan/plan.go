@@ -40,7 +40,7 @@ type Defaults struct {
 // register here as the CLI grows.
 type Stage struct {
 	Name      string   `yaml:"name"`
-	Kind      string   `yaml:"kind"` // "pii" | "secrets"
+	Kind      string   `yaml:"kind"` // "pii" | "secrets" | "injection" | "negatives"
 	Target    string   `yaml:"target,omitempty"`
 	Token     string   `yaml:"token,omitempty"`
 	Model     string   `yaml:"model,omitempty"`
@@ -98,10 +98,10 @@ func (p *Plan) Validate() error {
 		seen[s.Name] = true
 
 		switch s.Kind {
-		case "pii", "secrets", "injection":
+		case "pii", "secrets", "injection", "negatives":
 			// ok
 		default:
-			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection)", s.Name, s.Kind)
+			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, negatives)", s.Name, s.Kind)
 		}
 		if s.Target == "" {
 			return fmt.Errorf("stage %q: target is required (set in stage or defaults)", s.Name)
@@ -109,7 +109,8 @@ func (p *Plan) Validate() error {
 		if s.Token == "" {
 			return fmt.Errorf("stage %q: token is required (set in stage or defaults)", s.Name)
 		}
-		if s.Count <= 0 {
+		// negatives: 0 sends every benign payload once.
+		if s.Count < 0 || s.Count == 0 && s.Kind != "negatives" {
 			return fmt.Errorf("stage %q: count must be > 0", s.Name)
 		}
 		if s.MinRecall < 0 || s.MinRecall > 1 {

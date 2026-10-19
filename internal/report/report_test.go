@@ -69,3 +69,11 @@ func TestRenderJSONIsValid(t *testing.T) {
 		t.Fatalf("expected JSON to contain target field; got %s", buf.String())
 	}
 }
+
+func TestRenderTTYNegatives(t *testing.T) {
+	var b strings.Builder
+	RenderTTY(&b, Summary{Run: RunMeta{Mode: "negatives"}, Cells: []Cell{{Kind: "prose", Variant: "plain", Total: 2, Caught: 2, Recall: 1}}})
+	if !strings.Contains(b.String(), "false-positive report") || !strings.Contains(b.String(), "PASS RATE") || strings.Contains(b.String(), "RECALL") {
+		t.Errorf("%s", b.String())
+	}
+}

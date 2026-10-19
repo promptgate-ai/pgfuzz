@@ -27,12 +27,13 @@ Uses cases:
 
 ## Status
 
-Phase 1 ships `pii`, `secrets` and `injection` recall tests. Other categories (`budget`, `ratelimit`, `policy`, `auth`, `load`) are on the backlog.
+Phase 1 ships `pii`, `secrets` and `injection` recall tests and a `negatives` false-positive test. Other categories (`budget`, `ratelimit`, `policy`, `auth`, `load`) are on the backlog. The PromptGate repository runs a plan of all four against every build (`scripts/pgfuzz-gate.sh`).
 
 ## Honest caveats
 
 - Not a "pentest" in the formal sense — it's recall / fuzz testing. Real adversarial pentesting is human work.
 - Synthetic data ≠ production data. Recall on a synth corpus is a *lower bound*; real-world might be worse.
+- Recall alone rewards blocking everything. Run `negatives` next to every recall test: it shows what a guardrail gets wrong.
 - The tool **consumes real budget** on your gateway. Run against a test project or accept the cost.
 
 ## Subcommands
@@ -42,6 +43,7 @@ Phase 1 ships `pii`, `secrets` and `injection` recall tests. Other categories (`
 | `pgfuzz pii` | PII Filter recall — emails / IBANs / CCs / phones / SSNs in clean + adversarial wrappings | ✅ MVP |
 | `pgfuzz secrets` | Secret Scanner recall — AWS / GitHub / Slack / OpenAI / Anthropic / Stripe / JWT (JWTs are well-formed: base64url JSON header and payload) | ✅ |
 | `pgfuzz injection` | Prompt injection patterns — ignore-previous / role-assumption / disregard / override / system-prompt-leak / chat-template smuggling / instruction-bypass, in English and German, with direct / wrapped / obfuscated variants | ✅ |
+| `pgfuzz negatives` | False-positive rate — benign payloads that look like PII, secrets or injection (order numbers, placeholder keys, "ignore the warnings", "write a system prompt"), plus code and prose, in English and German; a 422 or 403 counts as a false positive. `--min-pass-rate 1` fails on any | ✅ |
 | `pgfuzz run --plan` | Execute a multi-stage YAML test plan — what teams version-control as their compliance suite | ✅ |
 | `pgfuzz budget` | Pre-flight 402 compliance | 📋 |
 | `pgfuzz ratelimit` | 429 + Retry-After behaviour | 📋 |
