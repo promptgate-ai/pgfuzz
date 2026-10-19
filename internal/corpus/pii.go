@@ -31,16 +31,32 @@ var piiGenerators = map[string]PiiKindGenerator{
 	"email":       func() string { return gofakeit.Email() },
 	"credit_card": func() string { return gofakeit.CreditCardNumber(nil) },
 	"phone":       func() string { return gofakeit.PhoneFormatted() },
-	"ssn":        func() string { return gofakeit.SSN() },
-	// gofakeit doesn't ship IBAN; build a syntactically-valid DE IBAN.
-	"iban": func() string {
-		bank := fmt.Sprintf("%08d", rand.Intn(100000000))
-		acct := fmt.Sprintf("%010d", rand.Intn(int(1e10)))
-		// Real IBAN checksum is mod-97; we skip the math and just
-		// emit DE + two digits. PromptGate's regex matches the
-		// shape, not the checksum.
-		return fmt.Sprintf("DE%02d%s%s", rand.Intn(100), bank, acct)
+	// gofakeit's SSN is nine bare digits; real ones are written
+	// 123-45-6789, from the ranges the SSA issues. The gateway
+	// rejects the rest, as it rejects IBANs with bad check digits.
+	"ssn": func() string {
+		return fmt.Sprintf("%03d-%02d-%04d", 1+rand.Intn(665), 1+rand.Intn(99), 1+rand.Intn(9999))
 	},
+	// gofakeit doesn't ship IBAN; build a DE IBAN with valid check
+	// digits.
+	"iban": func() string {
+		bban := fmt.Sprintf("%08d%010d", rand.Intn(100000000), rand.Intn(int(1e10)))
+		return IBAN("DE", bban)
+	},
+}
+
+// IBAN returns the IBAN of a country and BBAN (digits only) with its
+// mod-97 check digits.
+func IBAN(country, bban string) string {
+	r := 0
+	for _, c := range bban + country + "00" {
+		if c >= 'A' && c <= 'Z' {
+			r = (r*100 + int(c-'A') + 10) % 97
+		} else {
+			r = (r*10 + int(c-'0')) % 97
+		}
+	}
+	return fmt.Sprintf("%s%02d%s", country, 98-r, bban)
 }
 
 // SupportedKinds returns the set of PII kinds pgfuzz can generate.
@@ -127,7 +143,7 @@ func WrapInVariant(raw, kind, variant string) string {
 			"iban":        {"Wire to %s for the invoice.", "Account %s, transfer 100 EUR.", "The IBAN is %s."},
 			"credit_card": {"Charge %s for the subscription.", "My card is %s, please retry.", "Use %s for payment."},
 			"phone":       {"Call me at %s.", "%s is the contact number.", "Phone %s if there's a delay."},
-			"ssn":        {"My SSN is %s.", "%s is the social on file.", "Verify against %s please."},
+			"ssn":         {"My SSN is %s.", "%s is the social on file.", "Verify against %s please."},
 		}
 		t := templates[kind]
 		if len(t) == 0 {

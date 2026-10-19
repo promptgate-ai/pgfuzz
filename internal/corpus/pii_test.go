@@ -51,3 +51,21 @@ func TestWrappedVariantStillContainsRaw(t *testing.T) {
 		}
 	}
 }
+
+func TestIBANCheckDigits(t *testing.T) {
+	// Published example IBANs.
+	if got := IBAN("DE", "370400440532013000"); got != "DE89370400440532013000" {
+		t.Errorf("DE: %s", got)
+	}
+	if got := IBAN("GB", "NWBK60161331926819"); got != "GB29NWBK60161331926819" {
+		t.Errorf("GB: %s", got)
+	}
+}
+
+func TestSSNFormat(t *testing.T) {
+	for _, s := range GeneratePii(50, []string{"ssn"}, []string{"inline"}) {
+		if len(s.Raw) != 11 || s.Raw[3] != '-' || s.Raw[6] != '-' || s.Raw[:3] == "000" || s.Raw[:3] == "666" {
+			t.Fatalf("bad SSN %q", s.Raw)
+		}
+	}
+}
