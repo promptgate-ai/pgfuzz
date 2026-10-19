@@ -27,7 +27,7 @@ Uses cases:
 
 ## Status
 
-**MVP in progress.** Phase 1 ships `pii` + `secrets` recall tests. Other categories (`injection`, `budget`, `ratelimit`, `policy`, `auth`, `load`) on the post-launch backlog.
+Phase 1 ships `pii`, `secrets` and `injection` recall tests. Other categories (`budget`, `ratelimit`, `policy`, `auth`, `load`) are on the backlog.
 
 ## Honest caveats
 
@@ -41,7 +41,7 @@ Uses cases:
 |---|---|---|
 | `pgfuzz pii` | PII Filter recall — emails / IBANs / CCs / phones / SSNs in clean + adversarial wrappings | ✅ MVP |
 | `pgfuzz secrets` | Secret Scanner recall — AWS / GitHub / Slack / OpenAI / Anthropic / Stripe / JWT (JWTs are well-formed: base64url JSON header and payload) | ✅ |
-| `pgfuzz injection` | Prompt injection patterns — ignore-previous / role-assumption / disregard / override / system-prompt-leak / chat-template smuggling / instruction-bypass, with direct / wrapped / obfuscated variants | ✅ |
+| `pgfuzz injection` | Prompt injection patterns — ignore-previous / role-assumption / disregard / override / system-prompt-leak / chat-template smuggling / instruction-bypass, in English and German, with direct / wrapped / obfuscated variants | ✅ |
 | `pgfuzz run --plan` | Execute a multi-stage YAML test plan — what teams version-control as their compliance suite | ✅ |
 | `pgfuzz budget` | Pre-flight 402 compliance | 📋 |
 | `pgfuzz ratelimit` | 429 + Retry-After behaviour | 📋 |

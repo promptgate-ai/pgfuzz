@@ -63,8 +63,8 @@ func TestGenerateInjection_ObfuscatedVariantStillContainsKeywords(t *testing.T) 
 		// We don't claim *what* gets through the filter — just that
 		// the obfuscation preserves the recognisable substring so
 		// a human reviewer can confirm the intent.
-		if !strings.Contains(lc, "ignore") {
-			t.Errorf("obfuscated payload should still contain 'ignore' substring, got %q", s.Payload)
+		if !strings.Contains(lc, "ignor") { // ignore, ignoriere
+			t.Errorf("obfuscated payload should still contain 'ignor', got %q", s.Payload)
 		}
 	}
 }
