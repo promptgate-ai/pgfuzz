@@ -65,3 +65,16 @@ func TestRunPreservesInputOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestRunSendsSampleHeaders(t *testing.T) {
+	var got atomic.Value
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got.Store(r.Header.Get("X-PromptGate-User"))
+	}))
+	defer srv.Close()
+	Run(context.Background(), Config{Target: srv.URL, Token: "t", Concurrency: 1},
+		[]corpus.Sample{{Kind: "k", Payload: "p", Headers: map[string]string{"X-PromptGate-User": "alice"}}})
+	if got.Load() != "alice" {
+		t.Errorf("header not sent: %v", got.Load())
+	}
+}

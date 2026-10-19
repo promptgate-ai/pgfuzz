@@ -44,7 +44,8 @@ type RunMeta struct {
 	P95Ms     int64         `json:"p95_ms"`
 	StartedAt time.Time     `json:"started_at"`
 	// Mode is "negatives" for a false-positive run: caught means
-	// passed, missed means wrongly blocked.
+	// passed, missed means wrongly blocked. "users" is a behaviour
+	// probe: caught means the expected status (the variant) came back.
 	Mode string `json:"mode,omitempty"`
 }
 
@@ -122,8 +123,11 @@ func recall(c Cell) float64 {
 // pipes cleanly through CI logs.
 func RenderTTY(w io.Writer, s Summary) {
 	title, cols := "recall report", "KIND\tVARIANT\tTOTAL\tCAUGHT\tMISSED\tERRORS\tRECALL"
-	if s.Run.Mode == "negatives" {
+	switch s.Run.Mode {
+	case "negatives":
 		title, cols = "false-positive report", "KIND\tVARIANT\tTOTAL\tPASSED\tBLOCKED\tERRORS\tPASS RATE"
+	case "users":
+		title, cols = "end-user report", "CHECK\tEXPECT\tTOTAL\tAS EXPECTED\tOTHER\tERRORS\tRATE"
 	}
 	fmt.Fprintf(w, "\npgfuzz — %s\n", title)
 	fmt.Fprintf(w, "  target:   %s\n", s.Run.Target)

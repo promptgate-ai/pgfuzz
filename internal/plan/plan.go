@@ -12,7 +12,10 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"time"
 
+	"github.com/promptgate-ai/pgfuzz/internal/runner"
+	"github.com/promptgate-ai/pgfuzz/internal/users"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -40,7 +43,7 @@ type Defaults struct {
 // register here as the CLI grows.
 type Stage struct {
 	Name      string   `yaml:"name"`
-	Kind      string   `yaml:"kind"` // "pii" | "secrets" | "injection" | "negatives"
+	Kind      string   `yaml:"kind"` // "pii" | "secrets" | "injection" | "negatives" | "users"
 	Target    string   `yaml:"target,omitempty"`
 	Token     string   `yaml:"token,omitempty"`
 	Model     string   `yaml:"model,omitempty"`
@@ -48,6 +51,13 @@ type Stage struct {
 	Kinds     []string `yaml:"kinds,omitempty"`
 	Variants  []string `yaml:"variants,omitempty"` // pii-only
 	MinRecall float64  `yaml:"min_recall,omitempty"`
+
+	// users only: what to check (isolated, required, ignored), how many
+	// users, the gateway's per-user limit and the id header.
+	Expect     string `yaml:"expect,omitempty"`
+	Users      int    `yaml:"users,omitempty"`
+	PerUser    int    `yaml:"per_user,omitempty"`
+	UserHeader string `yaml:"user_header,omitempty"`
 
 	Concurrency int `yaml:"concurrency,omitempty"`
 	Timeout     int `yaml:"timeout,omitempty"`
@@ -98,10 +108,15 @@ func (p *Plan) Validate() error {
 		seen[s.Name] = true
 
 		switch s.Kind {
-		case "pii", "secrets", "injection", "negatives":
+		case "pii", "secrets", "injection", "negatives", "users":
 			// ok
 		default:
-			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, negatives)", s.Name, s.Kind)
+			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, negatives, users)", s.Name, s.Kind)
+		}
+		if s.Kind == "users" {
+			if err := usersConfig(s).Validate(); err != nil {
+				return fmt.Errorf("stage %q: %w", s.Name, err)
+			}
 		}
 		if s.Target == "" {
 			return fmt.Errorf("stage %q: target is required (set in stage or defaults)", s.Name)
@@ -109,8 +124,8 @@ func (p *Plan) Validate() error {
 		if s.Token == "" {
 			return fmt.Errorf("stage %q: token is required (set in stage or defaults)", s.Name)
 		}
-		// negatives: 0 sends every benign payload once.
-		if s.Count < 0 || s.Count == 0 && s.Kind != "negatives" {
+		// negatives: 0 sends every benign payload once; users has no count.
+		if s.Count < 0 || s.Count == 0 && s.Kind != "negatives" && s.Kind != "users" {
 			return fmt.Errorf("stage %q: count must be > 0", s.Name)
 		}
 		if s.MinRecall < 0 || s.MinRecall > 1 {
@@ -164,4 +179,23 @@ func expandEnv(raw string) string {
 		name := match[2 : len(match)-1]
 		return os.Getenv(name)
 	})
+}
+
+// UsersConfig is the probe a users stage runs.
+func (s Stage) UsersConfig() users.Config { return usersConfig(s) }
+
+func usersConfig(s Stage) users.Config {
+	c := users.Config{Config: runner.Config{Target: s.Target, Token: s.Token, Model: s.Model,
+		Concurrency: s.Concurrency, Timeout: time.Duration(s.Timeout) * time.Second},
+		Header: s.UserHeader, Expect: s.Expect, Users: s.Users, PerUser: s.PerUser}
+	if c.Header == "" {
+		c.Header = users.DefaultHeader
+	}
+	if c.Expect == "" {
+		c.Expect = users.Isolated
+	}
+	if c.Users == 0 {
+		c.Users = users.DefaultUsers
+	}
+	return c
 }

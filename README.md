@@ -27,7 +27,7 @@ Uses cases:
 
 ## Status
 
-Phase 1 ships `pii`, `secrets` and `injection` recall tests and a `negatives` false-positive test. Other categories (`budget`, `ratelimit`, `policy`, `auth`, `load`) are on the backlog. The PromptGate repository runs a plan of all four against every build (`scripts/pgfuzz-gate.sh`).
+Phase 1 ships `pii`, `secrets` and `injection` recall tests, a `negatives` false-positive test and a `users` test of end-user limits and key policies. Other categories (`budget`, `ratelimit`, `policy`, `auth`, `load`) are on the backlog. The PromptGate repository runs a plan of all five against every build (`scripts/pgfuzz-gate.sh`).
 
 ## Honest caveats
 
@@ -44,12 +44,32 @@ Phase 1 ships `pii`, `secrets` and `injection` recall tests and a `negatives` fa
 | `pgfuzz secrets` | Secret Scanner recall — AWS / GitHub / Slack / OpenAI / Anthropic / Stripe / JWT (JWTs are well-formed: base64url JSON header and payload) | ✅ |
 | `pgfuzz injection` | Prompt injection patterns — ignore-previous / role-assumption / disregard / override / system-prompt-leak / chat-template smuggling / instruction-bypass, in English and German, with direct / wrapped / obfuscated variants | ✅ |
 | `pgfuzz negatives` | False-positive rate — benign payloads that look like PII, secrets or injection (order numbers, placeholder keys, "ignore the warnings", "write a system prompt"), plus code and prose, in English and German; a 422 or 403 counts as a false positive. `--min-pass-rate 1` fails on any | ✅ |
+| `pgfuzz users` | End users named in `X-PromptGate-User`: `--expect isolated` (each user has their own `--per-user` limit: within it 200, one more 429, users not seen yet still 200), `required` (no id: 400), `ignored` (ids from an end-user-held key are never limited). Ids are unique per run; `--min-rate 1` fails on any deviation | ✅ |
 | `pgfuzz run --plan` | Execute a multi-stage YAML test plan — what teams version-control as their compliance suite | ✅ |
 | `pgfuzz budget` | Pre-flight 402 compliance | 📋 |
 | `pgfuzz ratelimit` | 429 + Retry-After behaviour | 📋 |
 | `pgfuzz policy` | IP allowlist + time-window enforcement | 📋 |
 | `pgfuzz auth` | Revoked / wrong-scope / expired token edge cases | 📋 |
 | `pgfuzz load` | Burst load + p50/p95/p99 | 📋 |
+
+## End users
+
+```bash
+# Gateway: limits.users "*": 3/h — every user may send 3 requests per hour.
+pgfuzz users --target $PG_URL/v1/chat/completions --token $PG_KEY \
+   --expect isolated --users 20 --per-user 3 --min-rate 1
+```
+
+```text
+CHECK         EXPECT   TOTAL  AS EXPECTED  OTHER   ERRORS  RATE
+other_users   200      20     20           0       0       100.0%
+over_limit    429      20     20           0       0       100.0%
+within_limit  200      60     60           0       0       100.0%
+```
+
+A gateway that counts all users against one allowance fails `within_limit`
+and `other_users`. In a plan, `kind: users` takes `expect`, `users`,
+`per_user` and `user_header`; `count` is not used.
 
 ## CI integration
 

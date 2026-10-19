@@ -89,6 +89,9 @@ func fire(ctx context.Context, client *http.Client, cfg Config, s corpus.Sample)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+cfg.Token)
+	for k, v := range s.Headers {
+		req.Header.Set(k, v)
+	}
 
 	start := time.Now()
 	resp, err := client.Do(req)

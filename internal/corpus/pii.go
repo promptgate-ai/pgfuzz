@@ -19,6 +19,9 @@ type Sample struct {
 	Variant string // inline / wrapped / obfuscated
 	Raw     string // the synthetic PII value itself, kept for debug
 	Payload string // full user-message string that gets POSTed
+	// Headers are extra request headers, e.g. the end-user id of a
+	// users probe.
+	Headers map[string]string
 }
 
 // PiiKindGenerator emits one synthetic PII value of the given kind.

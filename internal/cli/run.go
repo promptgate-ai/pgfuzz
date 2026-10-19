@@ -170,6 +170,8 @@ func runStage(ctx context.Context, stage plan.Stage) (report.Summary, error) {
 		}
 		samples = corpus.GenerateNegatives(stage.Count, kinds)
 		classify = verdict.ClassifyBenign
+	case "users":
+		return runUsers(ctx, stage.UsersConfig())
 	default:
 		// plan.Validate() already rejects unknown kinds, but guard here
 		// for defence in depth.

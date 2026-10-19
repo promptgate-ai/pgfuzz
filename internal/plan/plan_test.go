@@ -202,3 +202,23 @@ func TestApplyDefaults_PerStageWins(t *testing.T) {
 		t.Errorf("missing stage value should pull from defaults: %+v", s)
 	}
 }
+
+func TestUsersStage(t *testing.T) {
+	t.Parallel()
+	ok := &Plan{Name: "ok", Stages: []Stage{{Name: "u", Kind: "users", Target: "t", Token: "k", PerUser: 3}}}
+	if err := ok.Validate(); err != nil {
+		t.Fatalf("users stage without count: %v", err)
+	}
+	c := ok.Stages[0].UsersConfig()
+	if c.Expect != "isolated" || c.Users != 20 || c.Header != "X-PromptGate-User" || c.PerUser != 3 || c.Target != "t" {
+		t.Errorf("defaults: %+v", c)
+	}
+	bad := &Plan{Name: "bad", Stages: []Stage{{Name: "u", Kind: "users", Target: "t", Token: "k"}}}
+	if err := bad.Validate(); err == nil || !strings.Contains(err.Error(), `stage "u": per_user`) {
+		t.Errorf("isolated without per_user: %v", err)
+	}
+	req := &Plan{Name: "r", Stages: []Stage{{Name: "u", Kind: "users", Target: "t", Token: "k", Expect: "required", UserHeader: "X-End-User"}}}
+	if err := req.Validate(); err != nil || req.Stages[0].UsersConfig().Header != "X-End-User" {
+		t.Errorf("required: %v", err)
+	}
+}
