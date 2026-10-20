@@ -27,7 +27,7 @@ Uses cases:
 
 ## Status
 
-Phase 1 ships `pii`, `secrets` and `injection` recall tests, a `negatives` false-positive test and a `users` test of end-user limits and key policies. Other categories (`budget`, `ratelimit`, `policy`, `auth`, `load`) are on the backlog. The PromptGate repository runs a plan of all five against every build (`scripts/pgfuzz-gate.sh`).
+Phase 1 ships `pii`, `secrets` and `injection` recall tests, a `negatives` false-positive test, a `users` test of end-user limits and key policies, and an `endpoints` test of AI Gateway endpoints. Other categories (`budget`, `ratelimit`, `policy`, `auth`, `load`) are on the backlog. The PromptGate repository runs a plan of all six against every build (`scripts/pgfuzz-gate.sh`).
 
 ## Honest caveats
 
@@ -44,6 +44,7 @@ Phase 1 ships `pii`, `secrets` and `injection` recall tests, a `negatives` false
 | `pgfuzz secrets` | Secret Scanner recall — AWS / GitHub / Slack / OpenAI / Anthropic / Stripe / JWT (JWTs are well-formed: base64url JSON header and payload) | ✅ |
 | `pgfuzz injection` | Prompt injection patterns — ignore-previous / role-assumption / disregard / override / system-prompt-leak / chat-template smuggling / instruction-bypass, in English and German, with direct / wrapped / obfuscated variants | ✅ |
 | `pgfuzz negatives` | False-positive rate — benign payloads that look like PII, secrets or injection (order numbers, placeholder keys, "ignore the warnings", "write a system prompt"), plus code and prose, in English and German; a 422 or 403 counts as a false positive. `--min-pass-rate 1` fails on any | ✅ |
+| `pgfuzz endpoints` | AI Gateway endpoints with known definitions (`--print-config`): `--expect variables` (wrong types, ranges, lengths, patterns, lookalike characters, unknown names: 400; valid and boundary values: 200), `schema` (answers breaking the output schema never pass: 502), `sessions` (other users, another key `--token2`, forged and broken ids: 404), `cache` (a hit for the same key, never for another). `--min-rate 1` fails on any deviation | ✅ |
 | `pgfuzz users` | End users named in `X-PromptGate-User`: `--expect isolated` (each user has their own `--per-user` limit: within it 200, one more 429, users not seen yet still 200), `required` (no id: 400), `ignored` (ids from an end-user-held key are never limited). Ids are unique per run; `--min-rate 1` fails on any deviation | ✅ |
 | `pgfuzz run --plan` | Execute a multi-stage YAML test plan — what teams version-control as their compliance suite | ✅ |
 | `pgfuzz budget` | Pre-flight 402 compliance | 📋 |
@@ -70,6 +71,20 @@ within_limit  200      60     60           0       0       100.0%
 A gateway that counts all users against one allowance fails `within_limit`
 and `other_users`. In a plan, `kind: users` takes `expect`, `users`,
 `per_user` and `user_header`; `count` is not used.
+
+## Endpoints
+
+```bash
+# Add the probed endpoints to the gateway (endpoints: section or files).
+pgfuzz endpoints --print-config --model openai:gpt-4o-mini
+pgfuzz endpoints --target $PG_URL/v1/chat/completions --token $PG_KEY \
+   --token2 $PG_OTHER_KEY --expect sessions --rounds 10 --min-rate 1
+```
+
+A gateway that lets another user or key continue a session fails
+`session_other_user` / `session_other_key`; one whose cache answers
+across keys fails `cache_other_key`. In a plan, `kind: endpoints` takes
+`expect`, `rounds`, `token2` and `mount`. Reports never contain keys.
 
 ## CI integration
 

@@ -3,6 +3,7 @@
 package plan
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -220,5 +221,15 @@ func TestUsersStage(t *testing.T) {
 	req := &Plan{Name: "r", Stages: []Stage{{Name: "u", Kind: "users", Target: "t", Token: "k", Expect: "required", UserHeader: "X-End-User"}}}
 	if err := req.Validate(); err != nil || req.Stages[0].UsersConfig().Header != "X-End-User" {
 		t.Errorf("required: %v", err)
+	}
+}
+
+// Plans go into JSON reports and CI artifacts: keys must not.
+func TestTokensStayOutOfJSON(t *testing.T) {
+	p := Plan{Defaults: Defaults{Token: "pg_secret_default"},
+		Stages: []Stage{{Name: "s", Token: "pg_secret_stage", Token2: "pg_secret_other"}}}
+	raw, err := json.Marshal(p)
+	if err != nil || strings.Contains(string(raw), "pg_secret") {
+		t.Errorf("tokens in JSON: %s %v", raw, err)
 	}
 }

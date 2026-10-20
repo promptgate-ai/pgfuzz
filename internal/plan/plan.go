@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/promptgate-ai/pgfuzz/internal/endpoints"
 	"github.com/promptgate-ai/pgfuzz/internal/runner"
 	"github.com/promptgate-ai/pgfuzz/internal/users"
 	"go.yaml.in/yaml/v3"
@@ -32,7 +33,7 @@ type Plan struct {
 // count, min_recall) MUST be set per-stage so the plan stays readable.
 type Defaults struct {
 	Target      string `yaml:"target,omitempty"`
-	Token       string `yaml:"token,omitempty"`
+	Token       string `yaml:"token,omitempty" json:"-"`
 	Model       string `yaml:"model,omitempty"`
 	Concurrency int    `yaml:"concurrency,omitempty"`
 	Timeout     int    `yaml:"timeout,omitempty"`
@@ -43,9 +44,9 @@ type Defaults struct {
 // register here as the CLI grows.
 type Stage struct {
 	Name      string   `yaml:"name"`
-	Kind      string   `yaml:"kind"` // "pii" | "secrets" | "injection" | "negatives" | "users"
+	Kind      string   `yaml:"kind"` // "pii" | "secrets" | "injection" | "negatives" | "users" | "endpoints"
 	Target    string   `yaml:"target,omitempty"`
-	Token     string   `yaml:"token,omitempty"`
+	Token     string   `yaml:"token,omitempty" json:"-"` // never in reports
 	Model     string   `yaml:"model,omitempty"`
 	Count     int      `yaml:"count"`
 	Kinds     []string `yaml:"kinds,omitempty"`
@@ -54,7 +55,12 @@ type Stage struct {
 
 	// users only: what to check (isolated, required, ignored), how many
 	// users, the gateway's per-user limit and the id header.
+	// endpoints too: what to check (variables, schema, sessions,
+	// cache), rounds, a second key and the endpoints' mount.
 	Expect     string `yaml:"expect,omitempty"`
+	Rounds     int    `yaml:"rounds,omitempty"`
+	Token2     string `yaml:"token2,omitempty" json:"-"`
+	Mount      string `yaml:"mount,omitempty"`
 	Users      int    `yaml:"users,omitempty"`
 	PerUser    int    `yaml:"per_user,omitempty"`
 	UserHeader string `yaml:"user_header,omitempty"`
@@ -108,10 +114,15 @@ func (p *Plan) Validate() error {
 		seen[s.Name] = true
 
 		switch s.Kind {
-		case "pii", "secrets", "injection", "negatives", "users":
+		case "pii", "secrets", "injection", "negatives", "users", "endpoints":
 			// ok
 		default:
-			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, negatives, users)", s.Name, s.Kind)
+			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, negatives, users, endpoints)", s.Name, s.Kind)
+		}
+		if s.Kind == "endpoints" {
+			if err := s.EndpointsConfig().Validate(); err != nil {
+				return fmt.Errorf("stage %q: %w", s.Name, err)
+			}
 		}
 		if s.Kind == "users" {
 			if err := usersConfig(s).Validate(); err != nil {
@@ -125,7 +136,7 @@ func (p *Plan) Validate() error {
 			return fmt.Errorf("stage %q: token is required (set in stage or defaults)", s.Name)
 		}
 		// negatives: 0 sends every benign payload once; users has no count.
-		if s.Count < 0 || s.Count == 0 && s.Kind != "negatives" && s.Kind != "users" {
+		if s.Count < 0 || s.Count == 0 && s.Kind != "negatives" && s.Kind != "users" && s.Kind != "endpoints" {
 			return fmt.Errorf("stage %q: count must be > 0", s.Name)
 		}
 		if s.MinRecall < 0 || s.MinRecall > 1 {
@@ -198,4 +209,11 @@ func usersConfig(s Stage) users.Config {
 		c.Users = users.DefaultUsers
 	}
 	return c
+}
+
+// EndpointsConfig is the probe an endpoints stage runs.
+func (s Stage) EndpointsConfig() endpoints.Config {
+	return endpoints.Config{Config: runner.Config{Target: s.Target, Token: s.Token, Model: s.Model,
+		Concurrency: s.Concurrency, Timeout: time.Duration(s.Timeout) * time.Second},
+		Token2: s.Token2, Mount: s.Mount, Expect: s.Expect, Rounds: s.Rounds, UserHeader: s.UserHeader}
 }

@@ -45,7 +45,8 @@ type RunMeta struct {
 	StartedAt time.Time     `json:"started_at"`
 	// Mode is "negatives" for a false-positive run: caught means
 	// passed, missed means wrongly blocked. "users" is a behaviour
-	// probe: caught means the expected status (the variant) came back.
+	// probe: caught means the expected status (the variant) came back;
+	// "endpoints" too, for AI Gateway endpoints.
 	Mode string `json:"mode,omitempty"`
 }
 
@@ -128,6 +129,8 @@ func RenderTTY(w io.Writer, s Summary) {
 		title, cols = "false-positive report", "KIND\tVARIANT\tTOTAL\tPASSED\tBLOCKED\tERRORS\tPASS RATE"
 	case "users":
 		title, cols = "end-user report", "CHECK\tEXPECT\tTOTAL\tAS EXPECTED\tOTHER\tERRORS\tRATE"
+	case "endpoints":
+		title, cols = "endpoint report", "CHECK\tEXPECT\tTOTAL\tAS EXPECTED\tOTHER\tERRORS\tRATE"
 	}
 	fmt.Fprintf(w, "\npgfuzz — %s\n", title)
 	fmt.Fprintf(w, "  target:   %s\n", s.Run.Target)

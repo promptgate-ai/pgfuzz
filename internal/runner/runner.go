@@ -34,6 +34,7 @@ type Result struct {
 	Body       []byte        // response body (truncated to 4 KB)
 	Latency    time.Duration // round-trip wall time
 	Err        error         // non-nil = transport-level failure
+	Header     http.Header   // response headers (behaviour probes read them)
 }
 
 // Run dispatches every sample through a worker pool and returns the
@@ -108,5 +109,6 @@ func fire(ctx context.Context, client *http.Client, cfg Config, s corpus.Sample)
 		StatusCode: resp.StatusCode,
 		Body:       respBody,
 		Latency:    lat,
+		Header:     resp.Header,
 	}
 }

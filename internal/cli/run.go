@@ -172,6 +172,8 @@ func runStage(ctx context.Context, stage plan.Stage) (report.Summary, error) {
 		classify = verdict.ClassifyBenign
 	case "users":
 		return runUsers(ctx, stage.UsersConfig())
+	case "endpoints":
+		return runEndpoints(ctx, stage.EndpointsConfig())
 	default:
 		// plan.Validate() already rejects unknown kinds, but guard here
 		// for defence in depth.
