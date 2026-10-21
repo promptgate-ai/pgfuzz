@@ -174,6 +174,8 @@ func runStage(ctx context.Context, stage plan.Stage) (report.Summary, error) {
 		return runUsers(ctx, stage.UsersConfig())
 	case "endpoints":
 		return runEndpoints(ctx, stage.EndpointsConfig())
+	case "ui":
+		return runUI(ctx, stage.UIConfig())
 	default:
 		// plan.Validate() already rejects unknown kinds, but guard here
 		// for defence in depth.

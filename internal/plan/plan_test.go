@@ -233,3 +233,18 @@ func TestTokensStayOutOfJSON(t *testing.T) {
 		t.Errorf("tokens in JSON: %s %v", raw, err)
 	}
 }
+
+func TestValidate_UIStage(t *testing.T) {
+	t.Parallel()
+	ok := &Plan{Name: "ui", Stages: []Stage{{Name: "ui", Kind: "ui", Target: "http://127.0.0.1:7879", Expect: "all", User: "admin", Password: "pw"}}}
+	if err := ok.Validate(); err != nil {
+		t.Errorf("ui stage: %v", err)
+	}
+	if c := ok.Stages[0].UIConfig(); c.User != "admin" || c.Password != "pw" || c.Expect != "all" {
+		t.Errorf("config %+v", c)
+	}
+	bad := &Plan{Name: "ui", Stages: []Stage{{Name: "ui", Kind: "ui", Target: "http://127.0.0.1:7879", Expect: "forms"}}}
+	if err := bad.Validate(); err == nil {
+		t.Error("forms without a password must fail")
+	}
+}

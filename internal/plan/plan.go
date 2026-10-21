@@ -17,6 +17,7 @@ import (
 	"github.com/promptgate-ai/pgfuzz/internal/endpoints"
 	"github.com/promptgate-ai/pgfuzz/internal/runner"
 	"github.com/promptgate-ai/pgfuzz/internal/users"
+	"github.com/promptgate-ai/pgfuzz/internal/webui"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -44,7 +45,7 @@ type Defaults struct {
 // register here as the CLI grows.
 type Stage struct {
 	Name      string   `yaml:"name"`
-	Kind      string   `yaml:"kind"` // "pii" | "secrets" | "injection" | "negatives" | "users" | "endpoints"
+	Kind      string   `yaml:"kind"` // "pii" | "secrets" | "injection" | "negatives" | "users" | "endpoints" | "ui"
 	Target    string   `yaml:"target,omitempty"`
 	Token     string   `yaml:"token,omitempty" json:"-"` // never in reports
 	Model     string   `yaml:"model,omitempty"`
@@ -64,6 +65,10 @@ type Stage struct {
 	Users      int    `yaml:"users,omitempty"`
 	PerUser    int    `yaml:"per_user,omitempty"`
 	UserHeader string `yaml:"user_header,omitempty"`
+
+	// ui only: who signs in to the web UI (target is its base URL).
+	User     string `yaml:"user,omitempty"`
+	Password string `yaml:"password,omitempty" json:"-"`
 
 	Concurrency int `yaml:"concurrency,omitempty"`
 	Timeout     int `yaml:"timeout,omitempty"`
@@ -114,10 +119,15 @@ func (p *Plan) Validate() error {
 		seen[s.Name] = true
 
 		switch s.Kind {
-		case "pii", "secrets", "injection", "negatives", "users", "endpoints":
+		case "pii", "secrets", "injection", "negatives", "users", "endpoints", "ui":
 			// ok
 		default:
-			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, negatives, users, endpoints)", s.Name, s.Kind)
+			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, negatives, users, endpoints, ui)", s.Name, s.Kind)
+		}
+		if s.Kind == "ui" {
+			if err := s.UIConfig().Validate(); err != nil {
+				return fmt.Errorf("stage %q: %w", s.Name, err)
+			}
 		}
 		if s.Kind == "endpoints" {
 			if err := s.EndpointsConfig().Validate(); err != nil {
@@ -132,11 +142,11 @@ func (p *Plan) Validate() error {
 		if s.Target == "" {
 			return fmt.Errorf("stage %q: target is required (set in stage or defaults)", s.Name)
 		}
-		if s.Token == "" {
+		if s.Token == "" && s.Kind != "ui" { // the UI is signed into, not called with a key
 			return fmt.Errorf("stage %q: token is required (set in stage or defaults)", s.Name)
 		}
 		// negatives: 0 sends every benign payload once; users has no count.
-		if s.Count < 0 || s.Count == 0 && s.Kind != "negatives" && s.Kind != "users" && s.Kind != "endpoints" {
+		if s.Count < 0 || s.Count == 0 && s.Kind != "negatives" && s.Kind != "users" && s.Kind != "endpoints" && s.Kind != "ui" {
 			return fmt.Errorf("stage %q: count must be > 0", s.Name)
 		}
 		if s.MinRecall < 0 || s.MinRecall > 1 {
@@ -216,4 +226,10 @@ func (s Stage) EndpointsConfig() endpoints.Config {
 	return endpoints.Config{Config: runner.Config{Target: s.Target, Token: s.Token, Model: s.Model,
 		Concurrency: s.Concurrency, Timeout: time.Duration(s.Timeout) * time.Second},
 		Token2: s.Token2, Mount: s.Mount, Expect: s.Expect, Rounds: s.Rounds, UserHeader: s.UserHeader}
+}
+
+// UIConfig is the probe a ui stage runs.
+func (s Stage) UIConfig() webui.Config {
+	return webui.Config{Target: s.Target, User: s.User, Password: s.Password, Expect: s.Expect,
+		Timeout: time.Duration(s.Timeout) * time.Second}
 }
