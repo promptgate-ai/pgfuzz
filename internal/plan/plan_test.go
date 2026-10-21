@@ -248,3 +248,22 @@ func TestValidate_UIStage(t *testing.T) {
 		t.Error("forms without a password must fail")
 	}
 }
+
+func TestMCPStage(t *testing.T) {
+	ok := &Plan{Name: "mcp", Stages: []Stage{{Name: "m", Kind: "mcp", Target: "http://127.0.0.1:7878/mcp", Token: "pg_a", Token2: "pg_b",
+		Expect: "all", Count: 50, Server: "fz"}}}
+	if err := ok.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if c := ok.Stages[0].MCPConfig(); c.Server != "fz" || c.Count != 50 || c.Token2 != "pg_b" || c.Expect != "all" {
+		t.Errorf("config = %+v", c)
+	}
+	noCount := &Plan{Name: "mcp", Stages: []Stage{{Name: "m", Kind: "mcp", Target: "http://x/mcp", Token: "pg_a", Expect: "access"}}}
+	if err := noCount.Validate(); err != nil {
+		t.Errorf("count is optional for mcp: %v", err)
+	}
+	bad := &Plan{Name: "mcp", Stages: []Stage{{Name: "m", Kind: "mcp", Target: "http://x/mcp", Token: "pg_a", Expect: "names"}}}
+	if err := bad.Validate(); err == nil || !strings.Contains(err.Error(), "token2") {
+		t.Errorf("names without token2: %v", err)
+	}
+}

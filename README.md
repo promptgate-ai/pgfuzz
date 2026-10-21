@@ -27,7 +27,7 @@ Uses cases:
 
 ## Status
 
-Phase 1 ships `pii`, `secrets` and `injection` recall tests, a `negatives` false-positive test, a `users` test of end-user limits and key policies, an `endpoints` test of AI Gateway endpoints and a `ui` test of the web UI's security. Other categories (`budget`, `ratelimit`, `policy`, `load`) are on the backlog. The PromptGate repository runs a plan of all seven against every build (`scripts/pgfuzz-gate.sh`).
+Phase 1 ships `pii`, `secrets` and `injection` recall tests, a `negatives` false-positive test, a `users` test of end-user limits and key policies, an `endpoints` test of AI Gateway endpoints, a `ui` test of the web UI's security and an `mcp` test of the MCP gateway. Other categories (`budget`, `ratelimit`, `policy`, `load`) are on the backlog. The PromptGate repository runs a plan of all seven against every build (`scripts/pgfuzz-gate.sh`).
 
 ## Honest caveats
 
@@ -47,12 +47,29 @@ Phase 1 ships `pii`, `secrets` and `injection` recall tests, a `negatives` false
 | `pgfuzz endpoints` | AI Gateway endpoints with known definitions (`--print-config`): `--expect variables` (wrong types, ranges, lengths, patterns, lookalike characters, unknown names: 400; valid and boundary values: 200), `schema` (answers breaking the output schema never pass: 502), `sessions` (other users, another key `--token2`, forged and broken ids: 404), `cache` (a hit for the same key, never for another). `--min-rate 1` fails on any deviation | ✅ |
 | `pgfuzz ui` | The gateway's web UI, probed like an attacker would: `--expect access` (no page or action without a session, also with forged cookies), `forms` (no change without the session's CSRF token or from another site), `login` (guessing throttled to 429, unknown names indistinguishable, no session fixation, no open redirect, HttpOnly + SameSite=Strict cookie), `headers` (strict CSP, framing and sniffing blocked, no traversal on /static), `reflect` (markup in query parameters never comes back unescaped), `all` | ✅ |
 | `pgfuzz users` | End users named in `X-PromptGate-User`: `--expect isolated` (each user has their own `--per-user` limit: within it 200, one more 429, users not seen yet still 200), `required` (no id: 400), `ignored` (ids from an end-user-held key are never limited). Ids are unique per run; `--min-rate 1` fails on any deviation | ✅ |
+| `pgfuzz mcp` | PromptGate's MCP gateway, with `pgfuzz mcp-echo` behind it: `--expect access` (no valid key 401, no GET stream 405, foreign origins 403), `names` (a key limited to one tool lists and reaches only it — other tools in any spelling, a header naming another tool, forged cursors, PromptGate's own tools: never), `protocol` (header/body mismatch -32020, unknown versions -32022, parse and structure errors, sessions bound to their key and ended by DELETE, batches only in 2025-03-26), `arguments` (secrets in tool arguments never reach the server — recall), `results` (injections a server returns never reach the agent — recall), `size` (an oversized result is an error, the gateway goes on), `all` | ✅ |
 | `pgfuzz run --plan` | Execute a multi-stage YAML test plan — what teams version-control as their compliance suite | ✅ |
 | `pgfuzz budget` | Pre-flight 402 compliance | 📋 |
 | `pgfuzz ratelimit` | 429 + Retry-After behaviour | 📋 |
 | `pgfuzz policy` | IP allowlist + time-window enforcement | 📋 |
 | `pgfuzz auth` | Revoked / wrong-scope / expired token edge cases | 📋 |
 | `pgfuzz load` | Burst load + p50/p95/p99 | 📋 |
+
+## MCP gateway
+
+```bash
+pgfuzz mcp-echo --addr 127.0.0.1:19595 &
+# Gateway: mcp.servers.pgfuzz.url: http://127.0.0.1:19595/mcp
+#          guardrails: secrets {action: block}, prompt_injection {roles: [user, tool]}
+#          a second key: promptgate keys create narrow --mcp pgfuzz/echo
+pgfuzz mcp --target http://127.0.0.1:7878/mcp --token pg_… --token2 pg_narrow… \
+  --expect all --count 300 --min-rate 0.99
+```
+
+The echo server answers with what its tools are given — `echo` returns
+its text, `echo64` its base64 data decoded (a result the arguments don't
+show), `big` a text of the requested size — so the probe decides what the
+gateway sees in arguments and in results.
 
 ## End users
 
