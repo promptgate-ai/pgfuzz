@@ -40,6 +40,7 @@ Run against a TEST project — pgfuzz consumes real provider budget.`,
 	root.AddCommand(newEndpointsCommand())
 	root.AddCommand(newUICommand())
 	root.AddCommand(newMCPCommand(), newMCPEchoCommand())
+	root.AddCommand(newAPICommand(), newAPIEchoCommand())
 	root.AddCommand(newRunCommand())
 
 	return root

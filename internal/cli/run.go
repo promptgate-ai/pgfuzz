@@ -178,6 +178,8 @@ func runStage(ctx context.Context, stage plan.Stage) (report.Summary, error) {
 		return runUI(ctx, stage.UIConfig())
 	case "mcp":
 		return runMCP(ctx, stage.MCPConfig())
+	case "api":
+		return runAPI(ctx, stage.APIConfig())
 	default:
 		// plan.Validate() already rejects unknown kinds, but guard here
 		// for defence in depth.

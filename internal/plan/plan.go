@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/promptgate-ai/pgfuzz/internal/endpoints"
+	"github.com/promptgate-ai/pgfuzz/internal/apiprobe"
 	"github.com/promptgate-ai/pgfuzz/internal/mcpprobe"
 	"github.com/promptgate-ai/pgfuzz/internal/runner"
 	"github.com/promptgate-ai/pgfuzz/internal/users"
@@ -46,7 +47,7 @@ type Defaults struct {
 // register here as the CLI grows.
 type Stage struct {
 	Name      string   `yaml:"name"`
-	Kind      string   `yaml:"kind"` // "pii" | "secrets" | "injection" | "negatives" | "users" | "endpoints" | "ui" | "mcp"
+	Kind      string   `yaml:"kind"` // "pii" | "secrets" | "injection" | "negatives" | "users" | "endpoints" | "ui" | "mcp" | "api"
 	Target    string   `yaml:"target,omitempty"`
 	Token     string   `yaml:"token,omitempty" json:"-"` // never in reports
 	Model     string   `yaml:"model,omitempty"`
@@ -124,10 +125,15 @@ func (p *Plan) Validate() error {
 		seen[s.Name] = true
 
 		switch s.Kind {
-		case "pii", "secrets", "injection", "negatives", "users", "endpoints", "ui", "mcp":
+		case "pii", "secrets", "injection", "negatives", "users", "endpoints", "ui", "mcp", "api":
 			// ok
 		default:
-			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, negatives, users, endpoints, ui, mcp)", s.Name, s.Kind)
+			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, negatives, users, endpoints, ui, mcp, api)", s.Name, s.Kind)
+		}
+		if s.Kind == "api" {
+			if err := s.APIConfig().Validate(); err != nil {
+				return fmt.Errorf("stage %q: %w", s.Name, err)
+			}
 		}
 		if s.Kind == "mcp" {
 			if err := s.MCPConfig().Validate(); err != nil {
@@ -156,7 +162,7 @@ func (p *Plan) Validate() error {
 			return fmt.Errorf("stage %q: token is required (set in stage or defaults)", s.Name)
 		}
 		// negatives: 0 sends every benign payload once; users has no count.
-		if s.Count < 0 || s.Count == 0 && s.Kind != "negatives" && s.Kind != "users" && s.Kind != "endpoints" && s.Kind != "ui" && s.Kind != "mcp" {
+		if s.Count < 0 || s.Count == 0 && s.Kind != "negatives" && s.Kind != "users" && s.Kind != "endpoints" && s.Kind != "ui" && s.Kind != "mcp" && s.Kind != "api" {
 			return fmt.Errorf("stage %q: count must be > 0", s.Name)
 		}
 		if s.MinRecall < 0 || s.MinRecall > 1 {
@@ -248,5 +254,12 @@ func (s Stage) UIConfig() webui.Config {
 // the arguments and results checks.
 func (s Stage) MCPConfig() mcpprobe.Config {
 	return mcpprobe.Config{Target: s.Target, Token: s.Token, Token2: s.Token2, Server: s.Server, Expect: s.Expect,
+		Count: s.Count, Concurrency: s.Concurrency, Timeout: time.Duration(s.Timeout) * time.Second}
+}
+
+// APIConfig is the probe an api stage runs; count is the corpus size of
+// the requests and answers checks.
+func (s Stage) APIConfig() apiprobe.Config {
+	return apiprobe.Config{Target: s.Target, Token: s.Token, Token2: s.Token2, Expect: s.Expect,
 		Count: s.Count, Concurrency: s.Concurrency, Timeout: time.Duration(s.Timeout) * time.Second}
 }

@@ -27,7 +27,7 @@ Uses cases:
 
 ## Status
 
-Phase 1 ships `pii`, `secrets` and `injection` recall tests, a `negatives` false-positive test, a `users` test of end-user limits and key policies, an `endpoints` test of AI Gateway endpoints, a `ui` test of the web UI's security and an `mcp` test of the MCP gateway. Other categories (`budget`, `ratelimit`, `policy`, `load`) are on the backlog. The PromptGate repository runs a plan of all seven against every build (`scripts/pgfuzz-gate.sh`).
+Phase 1 ships `pii`, `secrets` and `injection` recall tests, a `negatives` false-positive test, a `users` test of end-user limits and key policies, an `endpoints` test of AI Gateway endpoints, a `ui` test of the web UI's security, an `mcp` test of the MCP gateway and an `api` test of the API Gateway. Other categories (`budget`, `ratelimit`, `policy`, `load`) are on the backlog. The PromptGate repository runs a plan of all eight against every build (`scripts/pgfuzz-gate.sh`).
 
 ## Honest caveats
 
@@ -53,6 +53,7 @@ Phase 1 ships `pii`, `secrets` and `injection` recall tests, a `negatives` false
 | `pgfuzz ratelimit` | 429 + Retry-After behaviour | 📋 |
 | `pgfuzz policy` | IP allowlist + time-window enforcement | 📋 |
 | `pgfuzz auth` | Revoked / wrong-scope / expired token edge cases | 📋 |
+| `pgfuzz api` | PromptGate's API Gateway, with `pgfuzz api-echo` behind the APIs `--print-config` defines: `--expect access` (no valid key 401, APIs outside a key's list 403, unknown names reach nothing, methods 405), `headers` (the caller's pg_ key as Bearer or X-Api-Key, cookies, proxy credentials, spoofed X-Forwarded-*/Forwarded/X-Real-Ip, the user id header and hop-by-hop headers never reach the API; the API's own credential does; Set-Cookie, WWW-Authenticate, HSTS don't come back), `paths` (no path climbs out of the base in any encoding — %2e, %2f, %5c, `..;`, overlong UTF-8, double encoding), `ssrf` (loopback without `private: true` and the metadata address refused, redirects not followed), `size` (body caps both ways), `requests` (secrets in request bodies never reach the API — recall), `answers` (injections in answers never reach the caller — recall), `all` | ✅ |
 | `pgfuzz load` | Burst load + p50/p95/p99 | 📋 |
 
 ## MCP gateway
@@ -70,6 +71,23 @@ The echo server answers with what its tools are given — `echo` returns
 its text, `echo64` its base64 data decoded (a result the arguments don't
 show), `big` a text of the requested size — so the probe decides what the
 gateway sees in arguments and in results.
+
+## API Gateway
+
+```bash
+pgfuzz api-echo --addr 127.0.0.1:19696 &
+pgfuzz api --print-config 127.0.0.1:19696   # the gateway's apis: entries
+# Gateway: guardrails: secrets {action: block}, prompt_injection {roles: [user, tool]}
+#          a second key: promptgate keys create narrow --api pgfuzz
+pgfuzz api --target http://127.0.0.1:7878/api --token pg_… --token2 pg_narrow… \
+  --expect all --count 300 --min-rate 0.99
+```
+
+The echo API answers with what it received — method, path as sent and
+decoded, query, headers, body — so the probe sees exactly what reached
+it; on request it sets cookies, redirects to the metadata address,
+answers with N bytes or with base64-decoded text (an answer the request
+doesn't show).
 
 ## End users
 
