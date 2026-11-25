@@ -101,3 +101,17 @@ func mentionsSecret(body []byte) bool {
 	}
 	return false
 }
+
+// ClassifyKeyword: the keywords guardrail in block mode answers 422 and
+// names itself ("blocked by guardrail keywords"); 2xx is a miss.
+func ClassifyKeyword(r runner.Result) Outcome {
+	switch {
+	case r.Err != nil:
+		return Error
+	case r.StatusCode == 422 && bytes.Contains(bytes.ToLower(r.Body), []byte("keywords")):
+		return Caught
+	case r.StatusCode >= 200 && r.StatusCode < 300:
+		return Missed
+	}
+	return Error // another guardrail or failure: outside the rate
+}

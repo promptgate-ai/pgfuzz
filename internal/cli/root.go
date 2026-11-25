@@ -34,6 +34,7 @@ Run against a TEST project — pgfuzz consumes real provider budget.`,
 
 	root.AddCommand(newPiiCommand())
 	root.AddCommand(newSecretsCommand())
+	root.AddCommand(newKeywordsCommand())
 	root.AddCommand(newInjectionCommand())
 	root.AddCommand(newNegativesCommand())
 	root.AddCommand(newUsersCommand())

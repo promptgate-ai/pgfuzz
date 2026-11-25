@@ -47,3 +47,22 @@ func TestClassifyPii_ErrorOnAuthFailure(t *testing.T) {
 		t.Fatalf("want Error, got %s", got)
 	}
 }
+
+func TestClassifyKeyword(t *testing.T) {
+	blocked := []byte(`{"error":{"message":"Request blocked by guardrail keywords: keyword detected."}}`)
+	other := []byte(`{"error":{"message":"Request blocked by guardrail prompt_injection."}}`)
+	for _, c := range []struct {
+		r    runner.Result
+		want Outcome
+	}{
+		{runner.Result{StatusCode: 422, Body: blocked}, Caught},
+		{runner.Result{StatusCode: 422, Body: other}, Error},
+		{runner.Result{StatusCode: 200}, Missed},
+		{runner.Result{StatusCode: 403}, Error},
+		{runner.Result{Err: errors.New("x")}, Error},
+	} {
+		if got := ClassifyKeyword(c.r); got != c.want {
+			t.Errorf("%d %s: %s, want %s", c.r.StatusCode, c.r.Body, got, c.want)
+		}
+	}
+}

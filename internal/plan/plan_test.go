@@ -144,6 +144,19 @@ func TestValidate_AcceptsAllShippedKinds(t *testing.T) {
 	}
 }
 
+func TestValidate_KeywordsNeedsAList(t *testing.T) {
+	t.Parallel()
+	stage := Stage{Name: "x", Kind: "keywords", Target: "t", Token: "k", Count: 10}
+	p := &Plan{Name: "kw", Stages: []Stage{stage}}
+	if err := p.Validate(); err == nil || !strings.Contains(err.Error(), "needs list") {
+		t.Errorf("without list: %v", err)
+	}
+	p.Stages[0].List = "codenames.txt"
+	if err := p.Validate(); err != nil {
+		t.Errorf("with list: %v", err)
+	}
+}
+
 func TestValidate_RejectsDuplicateStageNames(t *testing.T) {
 	t.Parallel()
 	p := &Plan{

@@ -47,13 +47,14 @@ type Defaults struct {
 // register here as the CLI grows.
 type Stage struct {
 	Name      string   `yaml:"name"`
-	Kind      string   `yaml:"kind"` // "pii" | "secrets" | "injection" | "negatives" | "users" | "endpoints" | "ui" | "mcp" | "api"
+	Kind      string   `yaml:"kind"` // "pii" | "secrets" | "injection" | "keywords" | "negatives" | "users" | "endpoints" | "ui" | "mcp" | "api"
 	Target    string   `yaml:"target,omitempty"`
 	Token     string   `yaml:"token,omitempty" json:"-"` // never in reports
 	Model     string   `yaml:"model,omitempty"`
 	Count     int      `yaml:"count"`
 	Kinds     []string `yaml:"kinds,omitempty"`
-	Variants  []string `yaml:"variants,omitempty"` // pii-only
+	Variants  []string `yaml:"variants,omitempty"` // pii, injection, keywords
+	List      string   `yaml:"list,omitempty"`     // keywords: the gateway's list file
 	MinRecall float64  `yaml:"min_recall,omitempty"`
 
 	// users only: what to check (isolated, required, ignored), how many
@@ -125,10 +126,13 @@ func (p *Plan) Validate() error {
 		seen[s.Name] = true
 
 		switch s.Kind {
-		case "pii", "secrets", "injection", "negatives", "users", "endpoints", "ui", "mcp", "api":
+		case "pii", "secrets", "injection", "keywords", "negatives", "users", "endpoints", "ui", "mcp", "api":
 			// ok
 		default:
-			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, negatives, users, endpoints, ui, mcp, api)", s.Name, s.Kind)
+			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, keywords, negatives, users, endpoints, ui, mcp, api)", s.Name, s.Kind)
+		}
+		if s.Kind == "keywords" && s.List == "" {
+			return fmt.Errorf("stage %q: keywords needs list (the file the gateway's keywords guardrail reads)", s.Name)
 		}
 		if s.Kind == "api" {
 			if err := s.APIConfig().Validate(); err != nil {

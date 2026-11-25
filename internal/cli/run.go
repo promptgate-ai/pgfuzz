@@ -164,6 +164,13 @@ func runStage(ctx context.Context, stage plan.Stage) (report.Summary, error) {
 		}
 		samples = corpus.GenerateInjection(stage.Count, kinds, stage.Variants)
 		classify = verdict.ClassifyInjection
+	case "keywords":
+		list, err := corpus.ReadKeywordList(stage.List)
+		if err != nil {
+			return report.Summary{}, err
+		}
+		samples = corpus.GenerateKeywords(stage.Count, list, stage.Variants)
+		classify = verdict.ClassifyKeyword
 	case "negatives":
 		if len(kinds) == 0 {
 			kinds = corpus.SupportedNegativeKinds()
