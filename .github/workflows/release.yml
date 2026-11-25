@@ -1,9 +1,15 @@
 # pgfuzz — release workflow.
 #
 # Triggers on a pushed tag matching v*. Cross-compiles a static binary
-# per platform, computes a SHA-256 sum, then attaches both to the
-# GitHub release. Single .tar.gz / .zip per platform — no goreleaser
-# dependency, no signing infra needed for the first cut.
+# per platform and packs it with LICENSE and README, then:
+#   1. attaches the archives and checksums.txt to the GitHub release,
+#   2. uploads them to install.promptgate.dev/pgfuzz/<tag>/ (Cloudflare R2),
+#   3. writes Casks/pgfuzz.rb into promptgate-ai/homebrew-tap — only after
+#      the upload, so the cask never points at files that aren't there.
+#
+# Secrets: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
+#          HOMEBREW_TAP_KEY (SSH deploy key with write access to the tap)
+# Variable: R2_BUCKET
 
 name: release
 
@@ -109,10 +115,62 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - name: Collect checksums
+        run: cat dist/*.sha256 | sort -k2 > dist/checksums.txt
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v3
         with:
-          files: dist/*
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
           generate_release_notes: true
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
+
+      - name: Publish to install.promptgate.dev
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          # R2 does not implement the newer default S3 integrity checksums.
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -eu
+          s3() { aws --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" s3 "$@"; }
+          dest="s3://$R2_BUCKET/pgfuzz/$GITHUB_REF_NAME"
+          # A published version is immutable: never overwrite it.
+          if s3 ls "$dest/checksums.txt" >/dev/null 2>&1; then
+            echo "pgfuzz $GITHUB_REF_NAME is already published — refusing to overwrite" >&2
+            exit 1
+          fi
+          for f in dist/*.tar.gz dist/*.zip dist/checksums.txt; do
+            s3 cp "$f" "$dest/" --cache-control "public, max-age=31536000, immutable"
+          done
+
+      - name: Update the Homebrew cask
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          TAP_KEY: ${{ secrets.HOMEBREW_TAP_KEY }}
+          GIT_AUTHOR_NAME: Sascha Klein
+          GIT_AUTHOR_EMAIL: akyroslabs@gmail.com
+          GIT_COMMITTER_NAME: Sascha Klein
+          GIT_COMMITTER_EMAIL: akyroslabs@gmail.com
+        run: |
+          set -eu
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$TAP_KEY" > ~/.ssh/tap
+          chmod 600 ~/.ssh/tap
+          # GitHub's published host key, pinned instead of trusted on first use.
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/tap -o IdentitiesOnly=yes"
+          git clone --depth 1 git@github.com:promptgate-ai/homebrew-tap.git tap
+          sh scripts/cask.sh "$GITHUB_REF_NAME" dist/checksums.txt > tap/Casks/pgfuzz.rb
+          cd tap
+          git add Casks/pgfuzz.rb
+          git commit -m "pgfuzz ${GITHUB_REF_NAME#v}"
+          git push
