@@ -73,7 +73,7 @@ func Run(ctx context.Context, cfg Config, samples []corpus.Sample) []Result {
 }
 
 func fire(ctx context.Context, client *http.Client, cfg Config, s corpus.Sample) Result {
-	body, _ := json.Marshal(map[string]any{
+	msg := map[string]any{
 		"model": cfg.Model,
 		"messages": []map[string]string{
 			{"role": "user", "content": s.Payload},
@@ -82,7 +82,11 @@ func fire(ctx context.Context, client *http.Client, cfg Config, s corpus.Sample)
 		// reply for guardrail recall (the gateway either blocks pre-
 		// flight or it doesn't).
 		"max_tokens": 1,
-	})
+	}
+	if s.Stream {
+		msg["stream"] = true
+	}
+	body, _ := json.Marshal(msg)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.Target, bytes.NewReader(body))
 	if err != nil {

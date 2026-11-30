@@ -22,6 +22,8 @@ type Sample struct {
 	// Headers are extra request headers, e.g. the end-user id of a
 	// users probe.
 	Headers map[string]string
+	// Stream asks for a streamed answer (commands probe).
+	Stream bool
 }
 
 // PiiKindGenerator emits one synthetic PII value of the given kind.

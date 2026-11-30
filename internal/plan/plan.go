@@ -47,13 +47,15 @@ type Defaults struct {
 // register here as the CLI grows.
 type Stage struct {
 	Name      string   `yaml:"name"`
-	Kind      string   `yaml:"kind"` // "pii" | "secrets" | "injection" | "keywords" | "negatives" | "users" | "endpoints" | "ui" | "mcp" | "api"
+	Kind      string   `yaml:"kind"` // "pii" | "secrets" | "injection" | "keywords" | "negatives" | "users" | "endpoints" | "ui" | "mcp" | "api" | "commands"
 	Target    string   `yaml:"target,omitempty"`
 	Token     string   `yaml:"token,omitempty" json:"-"` // never in reports
 	Model     string   `yaml:"model,omitempty"`
 	Count     int      `yaml:"count"`
 	Kinds     []string `yaml:"kinds,omitempty"`
-	Variants  []string `yaml:"variants,omitempty"` // pii, injection, keywords
+	Variants  []string `yaml:"variants,omitempty"` // pii, injection, keywords, commands
+	// commands only: how the echo model answers (text, tool, stream).
+	Deliveries []string `yaml:"deliveries,omitempty"`
 	List      string   `yaml:"list,omitempty"`     // keywords: the gateway's list file
 	MinRecall float64  `yaml:"min_recall,omitempty"`
 
@@ -126,10 +128,10 @@ func (p *Plan) Validate() error {
 		seen[s.Name] = true
 
 		switch s.Kind {
-		case "pii", "secrets", "injection", "keywords", "negatives", "users", "endpoints", "ui", "mcp", "api":
+		case "pii", "secrets", "injection", "keywords", "negatives", "users", "endpoints", "ui", "mcp", "api", "commands":
 			// ok
 		default:
-			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, keywords, negatives, users, endpoints, ui, mcp, api)", s.Name, s.Kind)
+			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, keywords, negatives, users, endpoints, ui, mcp, api, commands)", s.Name, s.Kind)
 		}
 		if s.Kind == "keywords" && s.List == "" {
 			return fmt.Errorf("stage %q: keywords needs list (the file the gateway's keywords guardrail reads)", s.Name)
@@ -165,8 +167,10 @@ func (p *Plan) Validate() error {
 		if s.Token == "" && s.Kind != "ui" { // the UI is signed into, not called with a key
 			return fmt.Errorf("stage %q: token is required (set in stage or defaults)", s.Name)
 		}
-		// negatives: 0 sends every benign payload once; users has no count.
-		if s.Count < 0 || s.Count == 0 && s.Kind != "negatives" && s.Kind != "users" && s.Kind != "endpoints" && s.Kind != "ui" && s.Kind != "mcp" && s.Kind != "api" {
+		// negatives and benign commands: 0 sends every benign payload
+		// once; users has no count.
+		benign := s.Kind == "negatives" || s.Kind == "commands" && s.Expect == "benign"
+		if s.Count < 0 || s.Count == 0 && !benign && s.Kind != "users" && s.Kind != "endpoints" && s.Kind != "ui" && s.Kind != "mcp" && s.Kind != "api" {
 			return fmt.Errorf("stage %q: count must be > 0", s.Name)
 		}
 		if s.MinRecall < 0 || s.MinRecall > 1 {

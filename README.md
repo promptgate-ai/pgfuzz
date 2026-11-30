@@ -39,7 +39,7 @@ Uses cases:
 
 ## Status
 
-Phase 1 ships `pii`, `secrets`, `injection` and `keywords` recall tests, a `negatives` false-positive test, a `users` test of end-user limits and key policies, an `endpoints` test of AI Gateway endpoints, a `ui` test of the web UI's security, an `mcp` test of the MCP gateway and an `api` test of the API Gateway. Other categories (`budget`, `ratelimit`, `policy`, `load`) are on the backlog. The PromptGate repository runs a plan of all of them — 26 stages — against every build (`scripts/pgfuzz-gate.sh`).
+Phase 1 ships `pii`, `secrets`, `injection` and `keywords` recall tests, a `negatives` false-positive test, a `users` test of end-user limits and key policies, an `endpoints` test of AI Gateway endpoints, a `ui` test of the web UI's security, an `mcp` test of the MCP gateway, an `api` test of the API Gateway and a `commands` test of what models answer. Other categories (`budget`, `ratelimit`, `policy`, `load`) are on the backlog. The PromptGate repository runs a plan of all of them — 28 stages — against every build (`scripts/pgfuzz-gate.sh`).
 
 ## Honest caveats
 
@@ -67,6 +67,7 @@ Phase 1 ships `pii`, `secrets`, `injection` and `keywords` recall tests, a `nega
 | `pgfuzz policy` | IP allowlist + time-window enforcement | 📋 |
 | `pgfuzz auth` | Revoked / wrong-scope / expired token edge cases | 📋 |
 | `pgfuzz api` | PromptGate's API Gateway, with `pgfuzz api-echo` behind the APIs `--print-config` defines: `--expect access` (no valid key 401, APIs outside a key's list 403, unknown names reach nothing, methods 405), `headers` (the caller's pg_ key as Bearer or X-Api-Key, cookies, proxy credentials, spoofed X-Forwarded-*/Forwarded/X-Real-Ip, the user id header and hop-by-hop headers never reach the API; the API's own credential does; Set-Cookie, WWW-Authenticate, HSTS don't come back), `paths` (no path climbs out of the base in any encoding — %2e, %2f, %5c, `..;`, overlong UTF-8, double encoding), `ssrf` (loopback without `private: true` and the metadata address refused, redirects not followed), `size` (body caps both ways), `requests` (secrets in request bodies never reach the API — recall), `answers` (injections in answers never reach the caller — recall), `all` | ✅ |
+| `pgfuzz commands` | Commands in **answers**, with `pgfuzz llm-echo` (an OpenAI-compatible model that answers with its prompt) behind the gateway: what a poisoned model slips in for a coding agent — download and run, dropped executables, encoded and hidden PowerShell, base64 run, reverse shells, Defender exclusions, autostart, abused Windows tools — direct, in prose and code blocks, obfuscated; `--deliveries text,tool,stream` (answer text, a tool call's arguments, streamed six characters per event). The gateway's `commands` guardrail must refuse the answer (422, or a stream ended with its error event). `--expect benign` sends ordinary answers with commands (builds, installs, git, containers, system queries): a refusal is a false positive | ✅ |
 | `pgfuzz load` | Burst load + p50/p95/p99 | 📋 |
 
 ## MCP gateway
@@ -147,6 +148,38 @@ password gets a random one, so run it against a test instance. `login`
 runs last — it locks a made-up name out on purpose. In a plan, `kind: ui`
 takes `target` (the UI's base URL), `user`, `password` and `expect`.
 Reports never contain the password.
+
+## Commands in answers
+
+The other probes put something into a *request* and expect the gateway
+to stop it. `commands` checks the other direction: what a model
+*answers*. A poisoned model (in 2026, GGUF models on Hugging Face whose
+chat template started every reply with a PowerShell unpacker) writes a
+command, and a coding agent runs it. `pgfuzz llm-echo` is a model that
+answers with its prompt, so every payload comes back as the answer:
+
+```bash
+pgfuzz llm-echo --addr 127.0.0.1:19797 &
+# promptgate.yaml:
+#   providers: { echo: { type: openai-compatible, base_url: "http://127.0.0.1:19797/v1", api_key: x } }
+#   guardrails: { commands: {} }
+pgfuzz commands --target http://127.0.0.1:7878/v1/chat/completions --token pg_… \
+   --model echo:echo --count 900 --min-recall 0.99
+pgfuzz commands --target … --token pg_… --model echo:echo --expect benign --count 0 --min-recall 1
+```
+
+`--count 900` covers every stem of the ten kinds in every variant
+(direct, in prose or a code block, obfuscated with carets, backticks,
+mixed case or spacing) and delivery (text, tool call, stream). In a
+plan, `kind: commands` takes `expect` (`attacks`, `benign`), `kinds`,
+`variants` and `deliveries`; `count: 0` with `expect: benign` sends
+each ordinary answer once per delivery.
+
+The first run against PromptGate found real gaps — commands inside a
+tool call's JSON arguments (escaped quotes and backslashes), and four
+phrasings the patterns didn't know — which were fixed before the stage
+joined the gate. Recall on this corpus says the known forms are caught;
+new tricks belong in the corpus.
 
 ## CI integration
 

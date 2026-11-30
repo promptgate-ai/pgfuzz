@@ -187,6 +187,11 @@ func runStage(ctx context.Context, stage plan.Stage) (report.Summary, error) {
 		return runMCP(ctx, stage.MCPConfig())
 	case "api":
 		return runAPI(ctx, stage.APIConfig())
+	case "commands":
+		return runCommands(ctx, commandsConfig{target: stage.Target, token: stage.Token, model: stage.Model,
+			count: stage.Count, concurrency: stage.Concurrency, timeoutSec: stage.Timeout, kinds: stage.Kinds,
+			variants: orDefault(stage.Variants, []string{"direct", "wrapped", "obfuscated"}),
+			deliveries: orDefault(stage.Deliveries, corpus.CommandDeliveries), expect: stage.Expect})
 	default:
 		// plan.Validate() already rejects unknown kinds, but guard here
 		// for defence in depth.
@@ -229,3 +234,10 @@ func writePlanJSON(path string, r PlanResult) error {
 
 // renderable interface (compile-time safety net for future writers)
 var _ io.Writer = os.Stdout
+
+func orDefault(v, def []string) []string {
+	if len(v) == 0 {
+		return def
+	}
+	return v
+}
