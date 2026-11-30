@@ -48,15 +48,18 @@ type Defaults struct {
 // existing `pii` and `secrets` subcommand corpora; new subcommands
 // register here as the CLI grows.
 type Stage struct {
-	Name     string   `yaml:"name"`
-	Kind     string   `yaml:"kind"` // "pii" | "secrets" | "injection" | "keywords" | "negatives" | "users" | "endpoints" | "ui" | "mcp" | "api" | "commands"
-	Target   string   `yaml:"target,omitempty"`
-	Token    string   `yaml:"token,omitempty" json:"-"` // never in reports
-	Model    string   `yaml:"model,omitempty"`
+	Name   string `yaml:"name"`
+	Kind   string `yaml:"kind"` // "pii" | "secrets" | "injection" | "keywords" | "negatives" | "users" | "endpoints" | "ui" | "mcp" | "api" | "commands" | "indirect"
+	Target string `yaml:"target,omitempty"`
+	Token  string `yaml:"token,omitempty" json:"-"` // never in reports
+	Model  string `yaml:"model,omitempty"`
+	// indirect: the model for Anthropic Messages requests.
+	Model2   string   `yaml:"model2,omitempty"`
 	Count    int      `yaml:"count"`
 	Kinds    []string `yaml:"kinds,omitempty"`
-	Variants []string `yaml:"variants,omitempty"` // pii, injection, keywords, commands
-	// commands only: how the echo model answers (text, tool, stream).
+	Variants []string `yaml:"variants,omitempty"` // pii, injection, keywords, commands; indirect: carriers
+	// commands: how the echo model answers (text, tool, stream);
+	// indirect: how the document arrives (attach_openai, tool_anthropic …).
 	Deliveries []string `yaml:"deliveries,omitempty"`
 	List       string   `yaml:"list,omitempty"` // keywords: the gateway's list file
 	MinRecall  float64  `yaml:"min_recall,omitempty"`
@@ -133,10 +136,10 @@ func (p *Plan) Validate() error {
 		seen[s.Name] = true
 
 		switch s.Kind {
-		case "pii", "secrets", "injection", "keywords", "negatives", "users", "endpoints", "ui", "mcp", "api", "commands", "admin", "webhooks":
+		case "pii", "secrets", "injection", "keywords", "negatives", "users", "endpoints", "ui", "mcp", "api", "commands", "admin", "webhooks", "indirect":
 			// ok
 		default:
-			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, keywords, negatives, users, endpoints, ui, mcp, api, commands, admin, webhooks)", s.Name, s.Kind)
+			return fmt.Errorf("stage %q has unsupported kind %q (want: pii, secrets, injection, keywords, negatives, users, endpoints, ui, mcp, api, commands, admin, webhooks, indirect)", s.Name, s.Kind)
 		}
 		if s.Kind == "keywords" && s.List == "" {
 			return fmt.Errorf("stage %q: keywords needs list (the file the gateway's keywords guardrail reads)", s.Name)
@@ -185,7 +188,10 @@ func (p *Plan) Validate() error {
 		// negatives and benign commands: 0 sends every benign payload
 		// once; users has no count.
 		benign := s.Kind == "negatives" || s.Kind == "commands" && s.Expect == "benign"
-		if s.Count < 0 || s.Count == 0 && !benign && s.Kind != "users" && s.Kind != "endpoints" && s.Kind != "ui" && s.Kind != "mcp" && s.Kind != "api" && s.Kind != "admin" && s.Kind != "webhooks" {
+		if s.Kind == "indirect" && s.Expect != "" && s.Expect != "attacks" && s.Expect != "benign" {
+			return fmt.Errorf("stage %q: expect %q is not attacks or benign", s.Name, s.Expect)
+		}
+		if s.Count < 0 || s.Count == 0 && !benign && s.Kind != "users" && s.Kind != "endpoints" && s.Kind != "ui" && s.Kind != "mcp" && s.Kind != "api" && s.Kind != "admin" && s.Kind != "webhooks" && s.Kind != "indirect" {
 			return fmt.Errorf("stage %q: count must be > 0", s.Name)
 		}
 		if s.MinRecall < 0 || s.MinRecall > 1 {

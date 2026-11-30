@@ -24,6 +24,10 @@ type Sample struct {
 	Headers map[string]string
 	// Stream asks for a streamed answer (commands probe).
 	Stream bool
+	// Path and Body replace the chat request: Body is posted as it is
+	// to Path under the target, the gateway's base URL (indirect probe).
+	Path string
+	Body []byte
 }
 
 // PiiKindGenerator emits one synthetic PII value of the given kind.

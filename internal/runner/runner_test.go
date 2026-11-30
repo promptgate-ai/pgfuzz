@@ -4,6 +4,7 @@ package runner
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -76,5 +77,21 @@ func TestRunSendsSampleHeaders(t *testing.T) {
 		[]corpus.Sample{{Kind: "k", Payload: "p", Headers: map[string]string{"X-PromptGate-User": "alice"}}})
 	if got.Load() != "alice" {
 		t.Errorf("header not sent: %v", got.Load())
+	}
+}
+
+// A sample with its own body is posted as it is, to its path under the
+// target; Anthropic paths get the version header.
+func TestRunOwnBody(t *testing.T) {
+	var path, version, body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		path, version, body = r.URL.Path, r.Header.Get("anthropic-version"), string(b)
+	}))
+	defer srv.Close()
+	Run(context.Background(), Config{Target: srv.URL + "/", Token: "pg_x", Concurrency: 1},
+		[]corpus.Sample{{Path: "/v1/messages", Body: []byte(`{"own":true}`)}})
+	if path != "/v1/messages" || version == "" || body != `{"own":true}` {
+		t.Errorf("%s %q %s", path, version, body)
 	}
 }

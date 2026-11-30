@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -87,13 +88,20 @@ func fire(ctx context.Context, client *http.Client, cfg Config, s corpus.Sample)
 		msg["stream"] = true
 	}
 	body, _ := json.Marshal(msg)
+	target := cfg.Target
+	if s.Body != nil {
+		target, body = strings.TrimSuffix(cfg.Target, "/")+s.Path, s.Body
+	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.Target, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
 	if err != nil {
 		return Result{Sample: s, Err: err}
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+cfg.Token)
+	if strings.HasSuffix(target, "/v1/messages") {
+		req.Header.Set("anthropic-version", "2023-06-01")
+	}
 	for k, v := range s.Headers {
 		req.Header.Set(k, v)
 	}

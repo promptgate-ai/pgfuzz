@@ -200,6 +200,10 @@ func runStage(ctx context.Context, stage plan.Stage) (report.Summary, error) {
 			count: stage.Count, concurrency: stage.Concurrency, timeoutSec: stage.Timeout, kinds: stage.Kinds,
 			variants:   orDefault(stage.Variants, []string{"direct", "wrapped", "obfuscated"}),
 			deliveries: orDefault(stage.Deliveries, corpus.CommandDeliveries), expect: stage.Expect})
+	case "indirect":
+		return runIndirect(ctx, indirectConfig{target: stage.Target, token: stage.Token, model: stage.Model, anthropic: stage.Model2,
+			count: stage.Count, concurrency: stage.Concurrency, timeoutSec: stage.Timeout, kinds: stage.Kinds,
+			carriers: stage.Variants, deliveries: stage.Deliveries, expect: stage.Expect})
 	default:
 		// plan.Validate() already rejects unknown kinds, but guard here
 		// for defence in depth.
