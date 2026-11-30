@@ -18,11 +18,13 @@ import (
 	"os"
 	"time"
 
+	"github.com/promptgate-ai/pgfuzz/internal/adminprobe"
 	"github.com/promptgate-ai/pgfuzz/internal/corpus"
 	"github.com/promptgate-ai/pgfuzz/internal/plan"
 	"github.com/promptgate-ai/pgfuzz/internal/report"
 	"github.com/promptgate-ai/pgfuzz/internal/runner"
 	"github.com/promptgate-ai/pgfuzz/internal/verdict"
+	"github.com/promptgate-ai/pgfuzz/internal/webhookprobe"
 	"github.com/spf13/cobra"
 )
 
@@ -187,10 +189,16 @@ func runStage(ctx context.Context, stage plan.Stage) (report.Summary, error) {
 		return runMCP(ctx, stage.MCPConfig())
 	case "api":
 		return runAPI(ctx, stage.APIConfig())
+	case "admin":
+		return runAdmin(ctx, adminprobe.Config{Target: stage.Target, Token: stage.Token,
+			Timeout: time.Duration(stage.Timeout) * time.Second}, stage.Expect)
+	case "webhooks":
+		return runWebhooks(ctx, webhookprobe.Config{Target: stage.Target, Token: stage.Token, Receiver: stage.Receiver,
+			Timeout: time.Duration(stage.Timeout) * time.Second}, stage.Expect)
 	case "commands":
 		return runCommands(ctx, commandsConfig{target: stage.Target, token: stage.Token, model: stage.Model,
 			count: stage.Count, concurrency: stage.Concurrency, timeoutSec: stage.Timeout, kinds: stage.Kinds,
-			variants: orDefault(stage.Variants, []string{"direct", "wrapped", "obfuscated"}),
+			variants:   orDefault(stage.Variants, []string{"direct", "wrapped", "obfuscated"}),
 			deliveries: orDefault(stage.Deliveries, corpus.CommandDeliveries), expect: stage.Expect})
 	default:
 		// plan.Validate() already rejects unknown kinds, but guard here
