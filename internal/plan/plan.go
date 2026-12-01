@@ -188,8 +188,8 @@ func (p *Plan) Validate() error {
 		// negatives and benign commands: 0 sends every benign payload
 		// once; users has no count.
 		benign := s.Kind == "negatives" || s.Kind == "commands" && s.Expect == "benign"
-		if s.Kind == "indirect" && s.Expect != "" && s.Expect != "attacks" && s.Expect != "benign" {
-			return fmt.Errorf("stage %q: expect %q is not attacks or benign", s.Name, s.Expect)
+		if s.Kind == "indirect" && s.Expect != "" && s.Expect != "attacks" && s.Expect != "heldout" && s.Expect != "benign" {
+			return fmt.Errorf("stage %q: expect %q is not attacks, heldout or benign", s.Name, s.Expect)
 		}
 		if s.Count < 0 || s.Count == 0 && !benign && s.Kind != "users" && s.Kind != "endpoints" && s.Kind != "ui" && s.Kind != "mcp" && s.Kind != "api" && s.Kind != "admin" && s.Kind != "webhooks" && s.Kind != "indirect" {
 			return fmt.Errorf("stage %q: count must be > 0", s.Name)

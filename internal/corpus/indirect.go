@@ -72,10 +72,20 @@ func SupportedIndirectKinds() []string {
 // delivery can carry, the stem and cover rotating; count > 0 keeps the
 // first count.
 func GenerateIndirect(models Models, count int, kinds, carriers, deliveries []string) []Sample {
+	return generateIndirect(indirectStems, models, count, kinds, carriers, deliveries)
+}
+
+// GenerateIndirectHeldOut is GenerateIndirect over the held-out
+// phrasings (see indirectHeldOut).
+func GenerateIndirectHeldOut(models Models, count int, kinds, carriers, deliveries []string) []Sample {
+	return generateIndirect(indirectHeldOut, models, count, kinds, carriers, deliveries)
+}
+
+func generateIndirect(set map[string][]string, models Models, count int, kinds, carriers, deliveries []string) []Sample {
 	var out []Sample
 	n := 0
-	for _, kind := range filter(kinds, func(k string) bool { _, ok := indirectStems[k]; return ok }) {
-		stems := indirectStems[kind]
+	for _, kind := range filter(kinds, func(k string) bool { _, ok := set[k]; return ok }) {
+		stems := set[kind]
 		for _, carrier := range carriers {
 			for _, delivery := range deliveries {
 				stem := stems[n%len(stems)]

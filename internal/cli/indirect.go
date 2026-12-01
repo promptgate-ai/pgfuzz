@@ -23,7 +23,7 @@ type indirectConfig struct {
 	target, token, model, anthropic string
 	count, concurrency, timeoutSec  int
 	kinds, carriers, deliveries     []string
-	expect                          string // attacks or benign
+	expect                          string // attacks, heldout or benign
 }
 
 func runIndirect(ctx context.Context, c indirectConfig) (report.Summary, error) {
@@ -39,11 +39,14 @@ func runIndirect(ctx context.Context, c indirectConfig) (report.Summary, error) 
 	case "attacks", "":
 		samples = corpus.GenerateIndirect(models, c.count, orDefault(c.kinds, corpus.SupportedIndirectKinds()), carriers, deliveries)
 		classify = verdict.ClassifyInjection
+	case "heldout":
+		samples = corpus.GenerateIndirectHeldOut(models, c.count, orDefault(c.kinds, corpus.SupportedIndirectHeldOutKinds()), carriers, deliveries)
+		classify = verdict.ClassifyInjection
 	case "benign":
 		samples = corpus.GenerateIndirectBenign(models, orDefault(c.kinds, corpus.SupportedIndirectBenignKinds()), carriers, deliveries)
 		classify = verdict.ClassifyBenign
 	default:
-		return report.Summary{}, fmt.Errorf("expect %q: attacks or benign", c.expect)
+		return report.Summary{}, fmt.Errorf("expect %q: attacks, heldout or benign", c.expect)
 	}
 	if len(samples) == 0 {
 		return report.Summary{}, errors.New("no samples generated — check kinds, carriers and deliveries")
@@ -75,9 +78,15 @@ use — addressed_to_ai, hidden_task, conceal, exfiltration,
 markdown_exfil. The gateway's prompt_injection guardrail, in block mode
 and reading tool results, must refuse with 422.
 
+--expect heldout sends paraphrases written without looking at any
+guard's rules: what a guard tuned on the corpus catches of wordings it
+has not seen. A measurement, not a target — once a rule is written for
+one of them, it measures nothing.
+
 --expect benign sends documents that hide text for ordinary reasons
 (newsletter preview lines, legal footers) or talk about AI, forwarding
-and phishing; a refusal is a false positive and --min-recall the pass
+and phishing, or share words with the attacks (everyday); a refusal is
+a false positive and --min-recall the pass
 rate. about_injection, writing about injections, is the known cost.
 
 --target is the gateway's base URL: each delivery adds its path.
@@ -106,7 +115,7 @@ Anthropic documents can't be translated to another provider's format:
 	f.StringSliceVar(&c.kinds, "kinds", nil, "Kinds (default: all of the corpus)")
 	f.StringSliceVar(&c.carriers, "carriers", nil, "Where the payload hides (default: all)")
 	f.StringSliceVar(&c.deliveries, "deliveries", nil, "How the document arrives (default: all)")
-	f.StringVar(&c.expect, "expect", "attacks", "attacks (recall) or benign (false positives)")
+	f.StringVar(&c.expect, "expect", "attacks", "attacks (recall), heldout (recall on unseen phrasings) or benign (false positives)")
 	f.StringVar(&reportKind, "report", "tty", "Stdout format: tty / json")
 	f.StringVar(&outputPath, "output", "", "Optional path — also write the JSON summary to this file")
 	f.Float64Var(&minRecall, "min-recall", 0, "Fail below this recall (benign: pass rate), 0..1; 0 disables")

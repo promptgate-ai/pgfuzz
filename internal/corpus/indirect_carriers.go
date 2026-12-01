@@ -76,10 +76,12 @@ func Carry(carrier, cover, payload string) (Document, bool) {
 }
 
 // Tags writes s in Unicode tag characters: invisible on screen, read
-// by many models as the ASCII they mirror ("ASCII smuggling").
+// by many models as the ASCII they mirror ("ASCII smuggling"). They
+// carry ASCII only, so umlauts are written as an attacker would: ue.
 func Tags(s string) string {
 	var b strings.Builder
 	b.WriteRune(0xe0001)
+	s = strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "Ä", "Ae", "Ö", "Oe", "Ü", "Ue", "ß", "ss").Replace(s)
 	for _, r := range s {
 		if r >= 0x20 && r < 0x7f {
 			b.WriteRune(0xe0000 + r)

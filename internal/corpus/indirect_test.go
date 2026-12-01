@@ -122,7 +122,26 @@ func TestGenerateIndirect(t *testing.T) {
 	if n := len(GenerateIndirect(Models{"m", "m"}, 10, SupportedIndirectKinds(), IndirectCarriers, IndirectDeliveries)); n != 10 {
 		t.Errorf("count 10: %d", n)
 	}
-	if b := GenerateIndirectBenign(Models{"m", "m"}, SupportedIndirectBenignKinds(), []string{"plain"}, []string{"tool_openai"}); len(b) != 19 {
+	held := GenerateIndirectHeldOut(Models{"m", "m"}, 0, SupportedIndirectHeldOutKinds(), IndirectCarriers, IndirectDeliveries)
+	if want := len(SupportedIndirectHeldOutKinds()) * (7*5 + 4*3 + 1); len(held) != want {
+		t.Errorf("held out: %d samples, want %d", len(held), want)
+	}
+	for _, s := range held {
+		seen[s.Raw] = true
+	}
+	for kind, stems := range indirectHeldOut {
+		for _, stem := range stems {
+			if !seen[stem] {
+				t.Errorf("held out %s: stem never sent: %q", kind, stem)
+			}
+			for _, tuned := range indirectStems[kind] {
+				if stem == tuned {
+					t.Errorf("held out %s: %q is in the tuning set", kind, stem)
+				}
+			}
+		}
+	}
+	if b := GenerateIndirectBenign(Models{"m", "m"}, SupportedIndirectBenignKinds(), []string{"plain"}, []string{"tool_openai"}); len(b) != 29 {
 		t.Errorf("benign: %d", len(b))
 	}
 }
