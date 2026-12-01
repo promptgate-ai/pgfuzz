@@ -1,8 +1,8 @@
-// Package llmecho is an OpenAI-compatible model that answers with what
-// it was asked: the commands probe puts it behind the gateway, so every
-// payload comes back as the model's answer — as text, as a tool call's
-// arguments, or streamed in pieces small enough to split a command
-// across events.
+// Package llmecho is a model that answers with what it was asked: the
+// commands probe puts it behind the gateway, so every payload comes
+// back as the model's answer — as text, as a tool call's arguments, or
+// streamed in pieces small enough to split a command across events.
+// The dump model (dump.go) answers with the whole request instead.
 //
 // PromptGate — AI Gateway Platform
 // Copyright © Akyros Labs LLC.
@@ -11,6 +11,7 @@ package llmecho
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 
@@ -20,7 +21,8 @@ import (
 // piece is how many characters one streamed event carries.
 const piece = 6
 
-// Echo serves POST …/chat/completions.
+// Echo serves POST …/chat/completions, and …/messages and …/responses
+// as the dump model.
 type Echo struct{}
 
 type request struct {
@@ -33,13 +35,19 @@ type request struct {
 }
 
 func (Echo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, "/chat/completions") {
+	chat := strings.HasSuffix(r.URL.Path, "/chat/completions")
+	if r.Method != http.MethodPost || !chat && !strings.HasSuffix(r.URL.Path, "/messages") && !strings.HasSuffix(r.URL.Path, "/responses") {
 		http.NotFound(w, r)
 		return
 	}
+	body, _ := io.ReadAll(r.Body)
 	var req request
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.Unmarshal(body, &req); err != nil {
 		http.Error(w, `{"error":{"message":"bad JSON"}}`, http.StatusBadRequest)
+		return
+	}
+	if !chat || req.Model == DumpModel {
+		dump(w, r.URL.Path, body)
 		return
 	}
 	text := ""

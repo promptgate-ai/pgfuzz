@@ -121,6 +121,10 @@ func newLLMEchoCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "llm-echo",
 		Short: "Serve the echo model the commands probe puts behind the gateway",
+		Long: `Serves an OpenAI-compatible model that answers with the last user
+message (model echo, for pgfuzz commands), or with every text the
+request carried (model dump, and always on /v1/messages and
+/v1/responses — for pgfuzz indirect --expect masked).`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			srv := &http.Server{Addr: addr, Handler: llmecho.Echo{}, ReadHeaderTimeout: 5 * time.Second}
 			go func() {

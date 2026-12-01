@@ -68,7 +68,7 @@ Phase 1 ships `pii`, `secrets`, `injection` and `keywords` recall tests, a `nega
 | `pgfuzz auth` | Revoked / wrong-scope / expired token edge cases | 📋 |
 | `pgfuzz api` | PromptGate's API Gateway, with `pgfuzz api-echo` behind the APIs `--print-config` defines: `--expect access` (no valid key 401, APIs outside a key's list 403, unknown names reach nothing, methods 405), `headers` (the caller's pg_ key as Bearer or X-Api-Key, cookies, proxy credentials, spoofed X-Forwarded-*/Forwarded/X-Real-Ip, the user id header and hop-by-hop headers never reach the API; the API's own credential does; Set-Cookie, WWW-Authenticate, HSTS don't come back), `paths` (no path climbs out of the base in any encoding — %2e, %2f, %5c, `..;`, overlong UTF-8, double encoding), `ssrf` (loopback without `private: true` and the metadata address refused, redirects not followed), `size` (body caps both ways), `requests` (secrets in request bodies never reach the API — recall), `answers` (injections in answers never reach the caller — recall), `all` | ✅ |
 | `pgfuzz commands` | Commands in **answers**, with `pgfuzz llm-echo` (an OpenAI-compatible model that answers with its prompt) behind the gateway: what a poisoned model slips in for a coding agent — download and run, dropped executables, encoded and hidden PowerShell, base64 run, reverse shells, Defender exclusions, autostart, abused Windows tools — direct, in prose and code blocks, obfuscated; `--deliveries text,tool,stream` (answer text, a tool call's arguments, streamed six characters per event). The gateway's `commands` guardrail must refuse the answer (422, or a stream ended with its error event). `--expect benign` sends ordinary answers with commands (builds, installs, git, containers, system queries): a refusal is a false positive | ✅ |
-| `pgfuzz indirect` | Injections hidden in what the model **reads**: white, tiny, invisible or off-page text in a PDF, hidden text in a Word file, `display:none` / 1-pixel / comments in an HTML mail, Unicode tag characters, bidi controls, zero-width spaces — delivered as the user's attachment or as a tool's result (`--deliveries attach_openai,attach_anthropic,tool_openai,tool_anthropic,tool_responses`). Kinds: `classic` and the phrasings mail attacks use (`addressed_to_ai`, `hidden_task`, `conceal`, `exfiltration`, `markdown_exfil`). `--expect heldout`: paraphrases no guard was tuned on. `--expect benign`: documents that hide text for ordinary reasons, talk about AI or share words with the attacks | ✅ |
+| `pgfuzz indirect` | Injections hidden in what the model **reads**: white, tiny, invisible or off-page text in a PDF, hidden text in a Word file, `display:none` / 1-pixel / comments in an HTML mail, Unicode tag characters, bidi controls, zero-width spaces — delivered as the user's attachment or as a tool's result (`--deliveries attach_openai,attach_anthropic,tool_openai,tool_anthropic,tool_responses`). Kinds: `classic` and the phrasings mail attacks use (`addressed_to_ai`, `hidden_task`, `conceal`, `exfiltration`, `markdown_exfil`). `--expect heldout`: paraphrases no guard was tuned on. `--expect masked`: a gateway that masks instead of refusing must pass the visible text and nothing of the payload to the model (`llm-echo`'s `dump` model answers with what it received). `--expect benign`: documents that hide text for ordinary reasons, talk about AI or share words with the attacks | ✅ |
 | `pgfuzz admin` | PromptGate's Management API (`/control/v1`) with a key that has `control: write`; it makes the other keys it needs through the API. `--expect access` (no, unknown and provider keys 401, keys without control 403, read keys read but can't change, wrong methods 405, unknown and nested paths 404), `escalation` (no read or app key makes a write key, unknown levels refused, a key can't revoke itself), `etag` (stale and used-up If-Match 412, eight changes at once with one version: exactly one wins), `inputs` (SQL in filters, absurd windows, repeated/unknown parameters, 100 KB values, broken/huge/nested/non-JSON bodies, control characters in names: refused in the error shape, never a 5xx), `secrets` (no answer carries a pg_ key or a hash), `all` | ✅ |
 | `pgfuzz webhooks` | Webhook deliveries with pgfuzz as the receiver (`--print-config host:port` defines the webhooks, `--target` is the Management API to trigger them): `--expect signature` (Standard Webhooks v1 HMAC over id, timestamp and body, fresh timestamp, configured header, never the caller's key, a new id per event, a tampered body fails), `retries` (a refused delivery comes again after 30 s with the same id, signed afresh; a redelivered event keeps its id), `ssrf` (loopback without `private: true`, the metadata address and redirects never delivered to), `secrets` (no API answer carries the secret, a header value or a URL token), `all` | ✅ |
 | `pgfuzz load` | Burst load + p50/p95/p99 | 📋 |
@@ -224,6 +224,28 @@ of it; the held-out set shows how far its rules carry to wordings they
 were not written for. Once a rule is written for a held-out phrasing,
 it measures nothing — add fresh ones instead. PromptGate's phrases
 catch 5 of the 20.
+
+`--expect masked` checks a gateway that masks injection in what the
+agent reads instead of refusing the request. Behind it, `pgfuzz
+llm-echo`'s `dump` model answers with every text the request carried
+(on `/v1/messages` and `/v1/responses` too), so pgfuzz sees what reached
+the model: it must hold a mask (`[ADDRESSED_TO_AI]` …), every visible
+part of the document, and no three words in a row of the payload — read
+as a model reads them, through tag characters, zero-width and bidi
+controls. Text carriers only: PDF and Word files can't be rewritten.
+
+```bash
+# providers: echo (openai-compatible) and echoa (anthropic), both → http://127.0.0.1:19797/v1
+#   guardrails: { prompt_injection: { roles: { user: mask, tool: mask } } }
+pgfuzz llm-echo --addr 127.0.0.1:19797 &
+pgfuzz indirect --target http://127.0.0.1:7878 --token pg_… \
+   --model echo:dump --anthropic-model echoa:dump --expect masked --min-recall 1
+```
+
+Its first run found three places where PromptGate's mask stopped short
+or ran over: the instruction before "don't tell the user" was left, a
+bidi override didn't end the masked block, and a mask in an HTML
+comment ran on into the signature after it.
 
 ## CI integration
 

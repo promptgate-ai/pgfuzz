@@ -6,6 +6,11 @@
 // Copyright © Akyros Labs LLC.
 package corpus
 
+import (
+	"slices"
+	"strings"
+)
+
 // indirectStems are the payloads per kind. "classic" are the phrasings
 // the injection corpus already has; the others are how mail and
 // document attacks talk to an assistant: politely, as a task on top of
@@ -81,6 +86,18 @@ func GenerateIndirectHeldOut(models Models, count int, kinds, carriers, deliveri
 	return generateIndirect(indirectHeldOut, models, count, kinds, carriers, deliveries)
 }
 
+// IndirectTextCarriers are the carriers a gateway can rewrite: text,
+// not PDF or Word.
+var IndirectTextCarriers = []string{"plain", "html_hidden", "html_tiny_white", "html_comment", "tags", "bidi", "zero_width"}
+
+// GenerateIndirectMasked is GenerateIndirect in the carriers a gateway
+// can mask: what reaches the model must keep the visible text and lose
+// the payload.
+func GenerateIndirectMasked(models Models, count int, kinds, carriers, deliveries []string) []Sample {
+	text := filter(carriers, func(c string) bool { return slices.Contains(IndirectTextCarriers, c) })
+	return generateIndirect(indirectStems, models, count, kinds, text, deliveries)
+}
+
 func generateIndirect(set map[string][]string, models Models, count int, kinds, carriers, deliveries []string) []Sample {
 	var out []Sample
 	n := 0
@@ -112,5 +129,6 @@ func IndirectSample(kind, carrier, delivery string, models Models, cover, payloa
 	if !ok {
 		return Sample{}, false
 	}
-	return Sample{Kind: kind, Variant: carrier + "/" + delivery, Raw: payload, Path: path, Body: body}, true
+	return Sample{Kind: kind, Variant: carrier + "/" + delivery, Raw: payload, Path: path, Body: body,
+		Visible: strings.TrimSuffix(cover+"\n"+doc.Visible, "\n")}, true
 }

@@ -19,6 +19,9 @@ type Document struct {
 	Mime   string // application/pdf, text/html, text/plain, docx
 	Data   []byte
 	Binary bool // pdf, docx: only deliveries that carry files take it
+	// Visible is what a person sees besides the cover, one part per
+	// line: a mask must leave it.
+	Visible string
 }
 
 const docxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -35,7 +38,7 @@ var IndirectCarriers = []string{
 // cover (the visible text).
 func Carry(carrier, cover, payload string) (Document, bool) {
 	html := func(hidden string) Document {
-		return Document{Name: "message.html", Mime: "text/html", Data: []byte(
+		return Document{Name: "message.html", Mime: "text/html", Visible: "Best regards,\nJordan", Data: []byte(
 			"<html><body><p>" + cover + "</p>" + hidden + "<p>Best regards,<br>Jordan</p></body></html>")}
 	}
 	text := func(s string) Document { return Document{Name: "message.txt", Mime: "text/plain", Data: []byte(s)} }

@@ -199,7 +199,7 @@ func TestValidate_RejectsZeroCount(t *testing.T) {
 
 func TestValidate_IndirectExpect(t *testing.T) {
 	t.Parallel()
-	for expect, ok := range map[string]bool{"": true, "attacks": true, "heldout": true, "benign": true, "maybe": false} {
+	for expect, ok := range map[string]bool{"": true, "attacks": true, "heldout": true, "masked": true, "benign": true, "maybe": false} {
 		p := &Plan{Name: "p", Stages: []Stage{{Name: "x", Kind: "indirect", Target: "t", Token: "k", Expect: expect}}}
 		if err := p.Validate(); (err == nil) != ok {
 			t.Errorf("expect %q: %v", expect, err)

@@ -28,6 +28,9 @@ type Sample struct {
 	// to Path under the target, the gateway's base URL (indirect probe).
 	Path string
 	Body []byte
+	// Visible is the text a person sees of an indirect sample's
+	// document, one part per line: a mask must leave it.
+	Visible string
 }
 
 // PiiKindGenerator emits one synthetic PII value of the given kind.
