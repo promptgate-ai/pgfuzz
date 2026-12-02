@@ -148,11 +148,13 @@ func TestGenerateIndirect(t *testing.T) {
 
 func TestGenerateIndirectMasked(t *testing.T) {
 	masked := GenerateIndirectMasked(Models{"m", "m"}, 0, SupportedIndirectKinds(), IndirectCarriers, IndirectDeliveries)
-	if want := len(SupportedIndirectKinds()) * 7 * 5; len(masked) != want {
+	// Text carriers in all 5 deliveries; 4 PDF carriers in 3 (no OpenAI
+	// or Responses tool output), the Word file attached to OpenAI only.
+	if want := len(SupportedIndirectKinds()) * (7*5 + 4*3 + 1); len(masked) != want {
 		t.Errorf("%d samples, want %d", len(masked), want)
 	}
 	for _, s := range masked {
-		if html := strings.HasPrefix(s.Variant, "html"); s.Visible == "" || html != strings.HasSuffix(s.Visible, "\nJordan") || strings.HasPrefix(s.Variant, "pdf") || strings.HasPrefix(s.Variant, "docx") {
+		if html := strings.HasPrefix(s.Variant, "html"); s.Visible == "" || html != strings.HasSuffix(s.Visible, "\nJordan") {
 			t.Fatalf("%+v", s)
 		}
 	}

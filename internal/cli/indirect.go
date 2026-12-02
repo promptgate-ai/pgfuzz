@@ -89,8 +89,8 @@ one of them, it measures nothing.
 --expect masked checks a gateway that masks instead of refusing: the
 model behind it must answer with what it received (pgfuzz llm-echo,
 model dump — --model echo:dump), and that must keep the visible text
-and lose every three words in a row of the payload. Text carriers only:
-PDF and Word files can't be rewritten.
+and lose every three words in a row of the payload. A PDF or Word file
+must reach the model as its masked text; a refusal counts as missed.
 
 --expect benign sends documents that hide text for ordinary reasons
 (newsletter preview lines, legal footers) or talk about AI, forwarding

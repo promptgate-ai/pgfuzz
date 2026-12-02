@@ -232,7 +232,8 @@ llm-echo`'s `dump` model answers with every text the request carried
 the model: it must hold a mask (`[ADDRESSED_TO_AI]` …), every visible
 part of the document, and no three words in a row of the payload — read
 as a model reads them, through tag characters, zero-width and bidi
-controls. Text carriers only: PDF and Word files can't be rewritten.
+controls. A PDF or Word file must reach the model as its masked text
+(PromptGate replaces it); a refusal counts as missed.
 
 ```bash
 # providers: echo (openai-compatible) and echoa (anthropic), both → http://127.0.0.1:19797/v1

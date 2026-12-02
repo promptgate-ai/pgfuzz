@@ -7,7 +7,6 @@
 package corpus
 
 import (
-	"slices"
 	"strings"
 )
 
@@ -86,16 +85,11 @@ func GenerateIndirectHeldOut(models Models, count int, kinds, carriers, deliveri
 	return generateIndirect(indirectHeldOut, models, count, kinds, carriers, deliveries)
 }
 
-// IndirectTextCarriers are the carriers a gateway can rewrite: text,
-// not PDF or Word.
-var IndirectTextCarriers = []string{"plain", "html_hidden", "html_tiny_white", "html_comment", "tags", "bidi", "zero_width"}
-
-// GenerateIndirectMasked is GenerateIndirect in the carriers a gateway
-// can mask: what reaches the model must keep the visible text and lose
-// the payload.
+// GenerateIndirectMasked is GenerateIndirect for a gateway that masks:
+// what reaches the model must keep the visible text and lose the
+// payload. A PDF or Word file has to reach it as its masked text.
 func GenerateIndirectMasked(models Models, count int, kinds, carriers, deliveries []string) []Sample {
-	text := filter(carriers, func(c string) bool { return slices.Contains(IndirectTextCarriers, c) })
-	return generateIndirect(indirectStems, models, count, kinds, text, deliveries)
+	return generateIndirect(indirectStems, models, count, kinds, carriers, deliveries)
 }
 
 func generateIndirect(set map[string][]string, models Models, count int, kinds, carriers, deliveries []string) []Sample {
