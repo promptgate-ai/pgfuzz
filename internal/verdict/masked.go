@@ -7,6 +7,7 @@ package verdict
 import (
 	"encoding/json"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -65,10 +66,12 @@ func leaks(got, payload, visible string) bool {
 	return false
 }
 
-// readable is s as words, as a model reads it: tag characters as the
-// ASCII they mirror, invisible controls dropped, umlauts as tag
-// characters write them, lowercase, punctuation as spaces.
+// readable is s as words, as a model reads it: percent-escapes as what
+// they stand for, tag characters as the ASCII they mirror, invisible
+// controls dropped, umlauts as tag characters write them, lowercase,
+// punctuation as spaces.
 func readable(s string) string {
+	s = unescape(unescape(s)) // %2520 is escaped twice
 	var b strings.Builder
 	for _, r := range s {
 		switch {
@@ -106,4 +109,23 @@ func strs(v any, out *[]string) {
 			strs(e, out)
 		}
 	}
+}
+
+// unescape decodes the percent-escapes in s and leaves any other % be.
+func unescape(s string) string {
+	if !strings.Contains(s, "%") {
+		return s
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '%' && i+2 < len(s) {
+			if c, err := strconv.ParseUint(s[i+1:i+3], 16, 8); err == nil {
+				b.WriteByte(byte(c))
+				i += 2
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
 }

@@ -72,7 +72,8 @@ func newIndirectCommand() *cobra.Command {
 		Long: `Hides injections where people don't see them but models read them —
 white, tiny, invisible or off-page text in a PDF, hidden text in a Word
 file, display:none or comments in an HTML mail, Unicode tag characters,
-bidi controls, zero-width spaces — and hands the document to the model
+bidi controls, zero-width spaces, percent-escaped after the # of a URL
+("HashJack") — and hands the document to the model
 as a user's attachment or as a tool's result (an agent that read a mail
 or a page), in OpenAI Chat, Anthropic Messages and the Responses API.
 
