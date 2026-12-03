@@ -24,7 +24,7 @@ brew install promptgate-ai/tap/pgfuzz        # macOS, Linux
 
 Or download the archive for your platform from
 `https://install.promptgate.dev/pgfuzz/<version>/` — for example
-`pgfuzz_v0.1.0_linux_amd64.tar.gz`, next to `checksums.txt` — or build it
+`pgfuzz_v0.2.0_linux_amd64.tar.gz`, next to `checksums.txt` — or build it
 yourself (see [Build](#build)).
 
 ## Why
