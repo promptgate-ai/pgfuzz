@@ -1,0 +1,17 @@
+name: Bug report
+description: pgfuzz reports something wrong, crashes or can't reach a gateway.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: pgfuzz version, and the gateway it ran against
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: The command, what it printed, and what you expected
+      render: shell
+    validations:
+      required: true

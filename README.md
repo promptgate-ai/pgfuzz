@@ -279,6 +279,13 @@ go build ./cmd/pgfuzz
 
 Releases (a tag `v*`) build darwin arm64+amd64, linux amd64+arm64 and windows amd64, publish them to install.promptgate.dev/pgfuzz/ and update the Homebrew cask.
 
+## Contributing
+
+Corpora, carriers and probes are welcome — see
+[CONTRIBUTING.md](CONTRIBUTING.md); contributions need a signed
+[CLA](CLA.md). Vulnerabilities go to security@promptgate.dev
+([SECURITY.md](SECURITY.md)).
+
 ## License
 
 Apache License 2.0 — see [`LICENSE`](./LICENSE).

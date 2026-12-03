@@ -1,0 +1,16 @@
+name: Corpus or probe idea
+description: An attack, carrier or check pgfuzz should cover.
+labels: [corpus]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should be tested
+      description: The attack or behaviour, where it hides, and a source if it is public (paper, advisory, blog post).
+    validations:
+      required: true
+  - type: textarea
+    id: benign
+    attributes:
+      label: What must still pass
+      description: Ordinary text that looks similar and a guard must not refuse.
