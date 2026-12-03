@@ -32,3 +32,6 @@ jobs:
 
       - name: go build
         run: go build -trimpath ./cmd/pgfuzz
+
+      - name: SBOM builds, every license known
+        run: go run ./tools/gensbom -check

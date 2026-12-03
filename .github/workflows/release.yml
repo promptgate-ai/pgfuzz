@@ -2,7 +2,8 @@
 #
 # Triggers on a pushed tag matching v*. Cross-compiles a static binary
 # per platform and packs it with LICENSE and README, then:
-#   1. attaches the archives and checksums.txt to the GitHub release,
+#   1. attaches the archives, the SBOM (pgfuzz.cdx.json, CycloneDX) and
+#      checksums.txt to the GitHub release,
 #   2. uploads them to install.promptgate.dev/pgfuzz/<tag>/ (Cloudflare R2),
 #   3. writes Casks/pgfuzz.rb into promptgate-ai/homebrew-tap — only after
 #      the upload, so the cask never points at files that aren't there.
@@ -115,8 +116,19 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Software bill of materials
+        run: go run ./tools/gensbom -version "$GITHUB_REF_NAME" -date "$(git log -1 --format=%cI)" -out dist/pgfuzz.cdx.json
+
       - name: Collect checksums
-        run: cat dist/*.sha256 | sort -k2 > dist/checksums.txt
+        run: |
+          (cd dist && sha256sum pgfuzz.cdx.json) > dist/pgfuzz.cdx.json.sha256
+          cat dist/*.sha256 | sort -k2 > dist/checksums.txt
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v3
@@ -124,6 +136,7 @@ jobs:
           files: |
             dist/*.tar.gz
             dist/*.zip
+            dist/pgfuzz.cdx.json
             dist/checksums.txt
           generate_release_notes: true
           draft: false
@@ -148,7 +161,7 @@ jobs:
             echo "pgfuzz $GITHUB_REF_NAME is already published — refusing to overwrite" >&2
             exit 1
           fi
-          for f in dist/*.tar.gz dist/*.zip dist/checksums.txt; do
+          for f in dist/*.tar.gz dist/*.zip dist/pgfuzz.cdx.json dist/checksums.txt; do
             s3 cp "$f" "$dest/" --cache-control "public, max-age=31536000, immutable"
           done
 
