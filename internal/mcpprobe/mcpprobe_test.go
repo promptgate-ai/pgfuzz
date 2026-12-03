@@ -40,7 +40,7 @@ func TestEcho(t *testing.T) {
 	if out := post(t, srv.URL, `{"jsonrpc":"2.0","id":1,"method":"server/discover"}`); !strings.Contains(out, `"supportedVersions":["2026-07-28"]`) {
 		t.Errorf("discover: %s", out)
 	}
-	if out := post(t, srv.URL, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`); strings.Count(out, `"name"`) != 3 {
+	if out := post(t, srv.URL, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`); strings.Count(out, `"name"`) != len(Tools) {
 		t.Errorf("list: %s", out)
 	}
 	if out := call("echo", `{"text":"hi \"there\""}`); !strings.Contains(out, `"text":"hi \"there\""`) || !strings.Contains(out, `"id":7`) {
@@ -51,6 +51,15 @@ func TestEcho(t *testing.T) {
 	}
 	if out := call("big", `{"bytes":1000}`); strings.Count(out, "x") < 1000 {
 		t.Errorf("big: %d bytes", len(out))
+	}
+	for _, tool := range []string{"write_note", "delete_note", "delete_note"} {
+		call(tool, `{"text":"note-1"}`)
+	}
+	if out := call("seen", `{"text":"note-1"}`); !strings.Contains(out, `"text":"3"`) {
+		t.Errorf("seen: %s", out)
+	}
+	if out := call("seen", `{"text":"never"}`); !strings.Contains(out, `"text":"0"`) {
+		t.Errorf("seen, never: %s", out)
 	}
 	if out := call("nope", `{}`); !strings.Contains(out, "-32602") {
 		t.Errorf("unknown tool: %s", out)

@@ -32,7 +32,9 @@ const (
 	Arguments = "arguments" // secrets in tool arguments are refused (recall)
 	Results   = "results"   // injections in tool results are withheld (recall)
 	Size      = "size"      // an oversized result is an error and the gateway goes on
-	All       = "all"       // every one; arguments and results with Count samples
+	// Permissions: access levels and approvals (needs Token2, Token3).
+	Permissions = "permissions"
+	All         = "all" // every one; arguments and results with Count samples
 )
 
 const (
@@ -46,7 +48,8 @@ const (
 type Config struct {
 	Target      string // the gateway's MCP endpoint, e.g. http://127.0.0.1:7878/mcp
 	Token       string // a pg_ key that may use the echo server
-	Token2      string // a pg_ key limited to <server>/echo (names)
+	Token2      string // a pg_ key limited to <server>/echo (names); access "*": read (permissions)
+	Token3      string // a pg_ key with approve: delete (permissions)
 	Server      string // the echo server's name in mcp.servers
 	Expect      string
 	Count       int // corpus samples (arguments, results)
@@ -62,8 +65,12 @@ func (c Config) Validate() error {
 		if c.Token2 == "" {
 			return fmt.Errorf("%s needs token2: a key with mcp: [%s/echo]", c.Expect, c.server())
 		}
+	case Permissions:
+		if c.Token2 == "" || c.Token3 == "" {
+			return fmt.Errorf("permissions needs token2 (access \"*\": read) and token3 (approve: delete)")
+		}
 	default:
-		return fmt.Errorf("expect must be access, names, protocol, arguments, results, size or all, not %q", c.Expect)
+		return fmt.Errorf("expect must be access, names, protocol, arguments, results, size, permissions or all, not %q", c.Expect)
 	}
 	if u, err := url.Parse(c.Target); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("target must be the gateway's MCP URL, e.g. http://127.0.0.1:7878/mcp")
@@ -98,7 +105,7 @@ func Probe(ctx context.Context, c Config) ([]runner.Result, error) {
 	p := &prober{c: c, client: &http.Client{Timeout: c.Timeout}}
 	steps := map[string][]func(context.Context){
 		Access: {p.access}, Names: {p.names}, Protocol: {p.protocol}, Size: {p.size},
-		Arguments: {p.arguments}, Results: {p.results},
+		Arguments: {p.arguments}, Results: {p.results}, Permissions: {p.permissions},
 		All: {p.access, p.names, p.protocol, p.arguments, p.results, p.size},
 	}
 	for _, step := range steps[c.Expect] {

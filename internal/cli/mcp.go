@@ -61,6 +61,15 @@ behind it under --server, and records whether it held:
                       (recall; needs prompt_injection with roles [user, tool]).
   --expect size       a result over mcp.max_result_bytes is an error, and
                       the gateway answers the next call.
+  --expect permissions
+                      a key with access "*": read (--token2) lists and
+                      reaches only tools that read — purge claims to read
+                      and needs the gateway's classify: delete — and a key
+                      with approve: delete (--token3) passes deletes only
+                      after accept: asked first, a tampered state, a yes
+                      replayed or for other arguments and a decline never
+                      reach the server; writes pass; the same in a
+                      2025-11-25 session over its event stream. Not in all.
   --expect all        everything.`,
 		Example: `  pgfuzz mcp-echo --addr 127.0.0.1:19595 &
   # gateway: mcp.servers.pgfuzz.url: http://127.0.0.1:19595/mcp
@@ -78,7 +87,8 @@ behind it under --server, and records whether it held:
 	f := cmd.Flags()
 	f.StringVar(&c.Target, "target", "", "The gateway's MCP URL, e.g. http://127.0.0.1:7878/mcp")
 	f.StringVar(&c.Token, "token", "", "A pg_ key that may use the echo server")
-	f.StringVar(&c.Token2, "token2", "", "A pg_ key with mcp: [<server>/echo] (names)")
+	f.StringVar(&c.Token2, "token2", "", "A pg_ key with mcp: [<server>/echo] (names), or with access \"*\": read (permissions)")
+	f.StringVar(&c.Token3, "token3", "", "A pg_ key with approve: delete (permissions)")
 	f.StringVar(&c.Server, "server", "pgfuzz", "The echo server's name in mcp.servers")
 	f.StringVar(&c.Expect, "expect", mcpprobe.All, "What to check: access, names, protocol, arguments, results, size or all")
 	f.IntVar(&c.Count, "count", 200, "Samples for arguments and results")

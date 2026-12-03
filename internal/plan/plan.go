@@ -80,8 +80,10 @@ type Stage struct {
 	Receiver string `yaml:"receiver,omitempty"`
 
 	// mcp only: the echo server's name in the gateway's mcp.servers
-	// (token2 is a key limited to <server>/echo).
+	// (token2 is a key limited to <server>/echo, or for permissions one
+	// with access "*": read; token3 one with approve: delete).
 	Server string `yaml:"server,omitempty"`
+	Token3 string `yaml:"token3,omitempty" json:"-"`
 
 	// ui only: who signs in to the web UI (target is its base URL).
 	User     string `yaml:"user,omitempty"`
@@ -282,7 +284,7 @@ func (s Stage) UIConfig() webui.Config {
 // MCPConfig is the probe an mcp stage runs; count is the corpus size of
 // the arguments and results checks.
 func (s Stage) MCPConfig() mcpprobe.Config {
-	return mcpprobe.Config{Target: s.Target, Token: s.Token, Token2: s.Token2, Server: s.Server, Expect: s.Expect,
+	return mcpprobe.Config{Target: s.Target, Token: s.Token, Token2: s.Token2, Token3: s.Token3, Server: s.Server, Expect: s.Expect,
 		Count: s.Count, Concurrency: s.Concurrency, Timeout: time.Duration(s.Timeout) * time.Second}
 }
 
