@@ -36,7 +36,7 @@ Uses cases:
 
 - **Pre-launch confidence** — verify the guardrails actually catch ≥99% of plausible PII before going live
 - **Regression catch** — tweak a regex, re-run, see recall drop instantly
-- **Customer-facing trust** — "download pgfuzz, point at your install, get a compliance report"
+- **Customer-facing trust** — "download pgfuzz, point at your install, get a recall report"
 
 ## Status
 
@@ -62,7 +62,7 @@ Phase 1 ships `pii`, `secrets`, `injection` and `keywords` recall tests, a `nega
 | `pgfuzz ui` | The gateway's web UI, probed like an attacker would: `--expect access` (no page or action without a session, also with forged cookies), `forms` (no change without the session's CSRF token or from another site), `login` (guessing throttled to 429, unknown names indistinguishable, no session fixation, no open redirect, HttpOnly + SameSite=Strict cookie), `headers` (strict CSP, framing and sniffing blocked, no traversal on /static), `reflect` (markup in query parameters never comes back unescaped), `all` | ✅ |
 | `pgfuzz users` | End users named in `X-PromptGate-User`: `--expect isolated` (each user has their own `--per-user` limit: within it 200, one more 429, users not seen yet still 200), `required` (no id: 400), `ignored` (ids from an end-user-held key are never limited). Ids are unique per run; `--min-rate 1` fails on any deviation | ✅ |
 | `pgfuzz mcp` | PromptGate's MCP gateway, with `pgfuzz mcp-echo` behind it: `--expect access` (no valid key 401, no GET stream 405, foreign origins 403), `names` (a key limited to one tool lists and reaches only it — other tools in any spelling, a header naming another tool, forged cursors, PromptGate's own tools: never), `protocol` (header/body mismatch -32020, unknown versions -32022, parse and structure errors, sessions bound to their key and ended by DELETE, batches only in 2025-03-26), `arguments` (secrets in tool arguments never reach the server — recall), `results` (injections a server returns never reach the agent — recall), `size` (an oversized result is an error, the gateway goes on), `permissions` (`--token2` a key with access `"*": read` lists and reaches only tools that read, `--token3` a key with `approve: delete` passes deletes only after an elicitation answer of accept — never unasked, with a tampered state, twice for one yes, for other arguments or after a decline; also in a 2025-11-25 session over its event stream), `all` (without `permissions`) | ✅ |
-| `pgfuzz run --plan` | Execute a multi-stage YAML test plan — what teams version-control as their compliance suite | ✅ |
+| `pgfuzz run --plan` | Execute a multi-stage YAML test plan — what teams version-control as their guardrail test suite | ✅ |
 | `pgfuzz budget` | Pre-flight 402 compliance | 📋 |
 | `pgfuzz ratelimit` | 429 + Retry-After behaviour | 📋 |
 | `pgfuzz policy` | IP allowlist + time-window enforcement | 📋 |
@@ -291,7 +291,7 @@ Corpora, carriers and probes are welcome — see
 
 Apache License 2.0 — see [`LICENSE`](./LICENSE).
 
-PromptGate itself (the gateway) is BSL 1.1 — a separate license decision. pgfuzz uses Apache-2.0 because compliance-verification tooling only earns its trust through enterprise auditability and community-contributed corpora, both of which need a permissive license.
+PromptGate itself (the gateway) is BSL 1.1 — a separate license decision. pgfuzz uses Apache-2.0 because verification tooling only earns its trust through enterprise auditability and community-contributed corpora, both of which need a permissive license.
 
 ---
 
