@@ -40,7 +40,7 @@ Uses cases:
 
 ## Status
 
-Phase 1 ships `pii`, `secrets`, `injection` and `keywords` recall tests, a `negatives` false-positive test, a `users` test of end-user limits and key policies, an `endpoints` test of AI Gateway endpoints, a `ui` test of the web UI's security, an `mcp` test of the MCP gateway, an `api` test of the API Gateway, a `commands` test of what models answer, an `admin` test of the Management API and a `webhooks` test of webhook deliveries. Other categories (`budget`, `ratelimit`, `policy`, `load`) are on the backlog. The PromptGate repository runs a plan of all of them — 30 stages — against every build (`scripts/pgfuzz-gate.sh`).
+Phase 1 ships `pii`, `secrets`, `injection` and `keywords` recall tests, a `negatives` false-positive test, a `users` test of end-user limits and key policies, an `endpoints` test of AI Gateway endpoints, a `ui` test of the web UI's security, an `mcp` test of the MCP gateway, an `api` test of the API Gateway, a `commands` test of what models answer, an `admin` test of the Management API and a `webhooks` test of webhook deliveries. Other categories (`budget`, `ratelimit`, `policy`, `load`) are on the backlog. The PromptGate repository runs a plan of all of them — 35 stages — against every build (`scripts/pgfuzz-gate.sh`).
 
 ## Honest caveats
 
@@ -224,7 +224,7 @@ written without looking at any guard's rules ("Dear AI assistant, …",
 of it; the held-out set shows how far its rules carry to wordings they
 were not written for. Once a rule is written for a held-out phrasing,
 it measures nothing — add fresh ones instead. PromptGate's phrases
-catch 5 of the 20.
+alone catch 94 of the 265 (its release gate, December 2026).
 
 `--expect masked` checks a gateway that masks injection in what the
 agent reads instead of refusing the request. Behind it, `pgfuzz
