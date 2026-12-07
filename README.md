@@ -279,6 +279,8 @@ go build ./cmd/pgfuzz
 ```
 
 Releases (a tag `v*`) build darwin arm64+amd64, linux amd64+arm64 and windows amd64, publish them to install.promptgate.dev/pgfuzz/ and update the Homebrew cask.
+Archives are packed reproducibly and every upload is retried, so a re-run
+of a release that stopped half way uploads only what is missing.
 
 ## Contributing
 

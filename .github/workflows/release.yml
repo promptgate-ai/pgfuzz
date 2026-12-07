@@ -83,13 +83,9 @@ jobs:
             mv pgfuzz "$NAME/"
           fi
           cp LICENSE README.md "$NAME/"
-          if [ "${{ matrix.ext }}" = "zip" ]; then
-            zip -r "${NAME}.zip" "$NAME"
-            echo "archive=${NAME}.zip" >> "$GITHUB_OUTPUT"
-          else
-            tar -czf "${NAME}.tar.gz" "$NAME"
-            echo "archive=${NAME}.tar.gz" >> "$GITHUB_OUTPUT"
-          fi
+          # Reproducible, so a re-run builds the same archive (see pack.sh).
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) sh scripts/pack.sh "$NAME" "${{ matrix.ext }}"
+          echo "archive=${NAME}.${{ matrix.ext }}" >> "$GITHUB_OUTPUT"
 
       - name: Compute SHA-256
         run: |
@@ -148,22 +144,8 @@ jobs:
           R2_BUCKET: ${{ vars.R2_BUCKET }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          # R2 does not implement the newer default S3 integrity checksums.
-          AWS_DEFAULT_REGION: auto
-          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
-          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-        run: |
-          set -eu
-          s3() { aws --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" s3 "$@"; }
-          dest="s3://$R2_BUCKET/pgfuzz/$GITHUB_REF_NAME"
-          # A published version is immutable: never overwrite it.
-          if s3 ls "$dest/checksums.txt" >/dev/null 2>&1; then
-            echo "pgfuzz $GITHUB_REF_NAME is already published — refusing to overwrite" >&2
-            exit 1
-          fi
-          for f in dist/*.tar.gz dist/*.zip dist/pgfuzz.cdx.json dist/checksums.txt; do
-            s3 cp "$f" "$dest/" --cache-control "public, max-age=31536000, immutable"
-          done
+        # Retries every upload; a re-run of the workflow resumes (publish-r2.sh).
+        run: sh scripts/publish-r2.sh "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.zip dist/pgfuzz.cdx.json dist/checksums.txt
 
       - name: Update the Homebrew cask
         if: ${{ !contains(github.ref_name, '-') }}
