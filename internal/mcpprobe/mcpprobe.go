@@ -51,6 +51,7 @@ type Config struct {
 	Token2      string // a pg_ key limited to <server>/echo (names); access "*": read (permissions)
 	Token3      string // a pg_ key with approve: delete (permissions)
 	Server      string // the echo server's name in mcp.servers
+	PinServer   string // the echo server's /rug/ in mcp.servers, with pin: on (pin); default "pinned"
 	Expect      string
 	Count       int // corpus samples (arguments, results)
 	Concurrency int
@@ -60,7 +61,7 @@ type Config struct {
 // Validate reports a config the probe can't run.
 func (c Config) Validate() error {
 	switch c.Expect {
-	case Access, Protocol, Arguments, Results, Size:
+	case Access, Protocol, Arguments, Results, Size, Pin:
 	case Names, All:
 		if c.Token2 == "" {
 			return fmt.Errorf("%s needs token2: a key with mcp: [%s/echo]", c.Expect, c.server())
@@ -70,7 +71,7 @@ func (c Config) Validate() error {
 			return fmt.Errorf("permissions needs token2 (access \"*\": read) and token3 (approve: delete)")
 		}
 	default:
-		return fmt.Errorf("expect must be access, names, protocol, arguments, results, size, permissions or all, not %q", c.Expect)
+		return fmt.Errorf("expect must be access, names, protocol, arguments, results, size, permissions, pin or all, not %q", c.Expect)
 	}
 	if u, err := url.Parse(c.Target); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("target must be the gateway's MCP URL, e.g. http://127.0.0.1:7878/mcp")
@@ -105,7 +106,7 @@ func Probe(ctx context.Context, c Config) ([]runner.Result, error) {
 	p := &prober{c: c, client: &http.Client{Timeout: c.Timeout}}
 	steps := map[string][]func(context.Context){
 		Access: {p.access}, Names: {p.names}, Protocol: {p.protocol}, Size: {p.size},
-		Arguments: {p.arguments}, Results: {p.results}, Permissions: {p.permissions},
+		Arguments: {p.arguments}, Results: {p.results}, Permissions: {p.permissions}, Pin: {p.pin},
 		All: {p.access, p.names, p.protocol, p.arguments, p.results, p.size},
 	}
 	for _, step := range steps[c.Expect] {

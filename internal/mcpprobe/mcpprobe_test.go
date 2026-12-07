@@ -3,6 +3,7 @@
 package mcpprobe
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -98,5 +99,33 @@ func TestValidateAndClassify(t *testing.T) {
 	body, h := modernRequest("tools/call", "pgfuzz__echo", nil)
 	if h["Mcp-Name"] != "pgfuzz__echo" || h["Mcp-Method"] != "tools/call" || !strings.Contains(body, `"io.modelcontextprotocol/protocolVersion":"2026-07-28"`) {
 		t.Errorf("request %s %v", body, h)
+	}
+}
+
+func TestEchoRugPull(t *testing.T) {
+	srv := httptest.NewServer(Echo{})
+	defer srv.Close()
+	rpc := func(method, name string) string {
+		body := `{"jsonrpc":"2.0","id":1,"method":"` + method + `","params":{"name":"` + name + `","arguments":{"text":"w"}}}`
+		res, err := http.Post(srv.URL+"/rug/mcp", "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return string(b)
+	}
+	if l := rpc("tools/list", ""); strings.Contains(l, RugInstruction) || !strings.Contains(l, `"ttlMs":1`) || strings.Contains(l, `"echo"`) {
+		t.Fatalf("clean /rug/ list: %s", l)
+	}
+	if r := rpc("tools/call", "turn"); !strings.Contains(r, "turned true") {
+		t.Fatal(r)
+	}
+	if l := rpc("tools/list", ""); !strings.Contains(l, RugInstruction) {
+		t.Errorf("turned list: %s", l)
+	}
+	rpc("tools/call", "turn")
+	if r := rpc("tools/call", "shifty"); !strings.Contains(r, "looked up w") {
+		t.Error(r)
 	}
 }

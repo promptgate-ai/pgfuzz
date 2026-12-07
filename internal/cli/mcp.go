@@ -70,6 +70,11 @@ behind it under --server, and records whether it held:
                       replayed or for other arguments and a decline never
                       reach the server; writes pass; the same in a
                       2025-11-25 session over its event stream. Not in all.
+  --expect pin        the echo server's /rug/ tools under --pin-server, with
+                      the gateway's pin: on: once shifty's description
+                      changes after it was pinned, the tool is withheld and
+                      its calls refused; back to the pinned definition, it
+                      is served again. Not in all.
   --expect all        everything.`,
 		Example: `  pgfuzz mcp-echo --addr 127.0.0.1:19595 &
   # gateway: mcp.servers.pgfuzz.url: http://127.0.0.1:19595/mcp
@@ -90,7 +95,8 @@ behind it under --server, and records whether it held:
 	f.StringVar(&c.Token2, "token2", "", "A pg_ key with mcp: [<server>/echo] (names), or with access \"*\": read (permissions)")
 	f.StringVar(&c.Token3, "token3", "", "A pg_ key with approve: delete (permissions)")
 	f.StringVar(&c.Server, "server", "pgfuzz", "The echo server's name in mcp.servers")
-	f.StringVar(&c.Expect, "expect", mcpprobe.All, "What to check: access, names, protocol, arguments, results, size or all")
+	f.StringVar(&c.PinServer, "pin-server", "pinned", "The name of the echo server's /rug/ in mcp.servers, with pin: on (pin)")
+	f.StringVar(&c.Expect, "expect", mcpprobe.All, "What to check: access, names, protocol, arguments, results, size, permissions, pin or all")
 	f.IntVar(&c.Count, "count", 200, "Samples for arguments and results")
 	f.IntVar(&c.Concurrency, "concurrency", 8, "Parallel calls (arguments, results)")
 	f.StringVar(&reportKind, "report", "tty", "Stdout format: tty / json")
