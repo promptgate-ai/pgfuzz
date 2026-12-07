@@ -1,7 +1,13 @@
 # Contributing to pgfuzz
 
-New attack corpora, carriers, probes and fixes are welcome — they make
-every gateway's numbers more honest.
+New attack corpora, carriers, probes and fixes are welcome as issues -
+they make every gateway's numbers more honest.
+
+**We don't accept pull requests from outside contributors yet.** The
+Contributor License Agreement that lets corpora flow into PromptGate's
+own quality gate is still being reviewed. Until then, open an issue with
+the samples or the idea; pull requests opened in the meantime are closed
+with a pointer here.
 
 - **Before larger changes** open an issue and describe the idea.
 - **Corpora:** add samples to `internal/corpus/`, generated, never
@@ -16,9 +22,8 @@ every gateway's numbers more honest.
   `// Copyright © Akyros Labs LLC.`; no file over 300 lines.
 - **English** in code, docs and commit messages.
 
-pgfuzz is Apache 2.0. Contributions need a signed
-[Contributor License Agreement](CLA.md) — the CLA Assistant asks on your
-first pull request — so the corpora can also be used in PromptGate's own
+pgfuzz is Apache 2.0. Code contributions will need a signed Contributor
+License Agreement, so the corpora can also be used in PromptGate's own
 quality gate. Everyone taking part follows the
 [code of conduct](CODE_OF_CONDUCT.md); vulnerabilities go to
 security@promptgate.dev ([SECURITY.md](SECURITY.md)).

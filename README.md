@@ -282,9 +282,8 @@ Releases (a tag `v*`) build darwin arm64+amd64, linux amd64+arm64 and windows am
 
 ## Contributing
 
-Corpora, carriers and probes are welcome — see
-[CONTRIBUTING.md](CONTRIBUTING.md); contributions need a signed
-[CLA](CLA.md). Vulnerabilities go to security@promptgate.dev
+Corpora, carriers and probes are welcome as issues; we don't accept
+outside pull requests yet ([CONTRIBUTING.md](CONTRIBUTING.md)). Vulnerabilities go to security@promptgate.dev
 ([SECURITY.md](SECURITY.md)).
 
 ## License
